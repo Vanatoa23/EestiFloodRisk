@@ -79,6 +79,7 @@ class Observation:
     green: np.ndarray  # offset-corrected digital numbers, NaN where missing
     nir: np.ndarray
     saturated: np.ndarray
+    band_flagged: np.ndarray
     scl: np.ndarray
     index: np.ndarray
     water: np.ndarray
@@ -86,15 +87,24 @@ class Observation:
 
     @classmethod
     def from_digital_numbers(
-        cls, green_dn, nir_dn, scl, green_offset: int, nir_offset: int, quantification: int
+        cls,
+        green_dn,
+        nir_dn,
+        band_flagged,
+        scl,
+        green_offset: int,
+        nir_offset: int,
+        quantification: int,
     ):
         if quantification <= 0:
             raise InputError("Reflectance quantification value must be positive.")
-        if not green_dn.shape == nir_dn.shape == scl.shape:
+        if not green_dn.shape == nir_dn.shape == scl.shape == band_flagged.shape:
             raise InputError("Bands and quality layer have different shapes.")
         for name, band in (("green", green_dn), ("near-infrared", nir_dn)):
             if band.min() < 0 or band.max() > 65535:
                 raise InputError(f"The {name} band has digital numbers outside 0 to 65535.")
+        if not np.isin(band_flagged, (0, 1)).all():
+            raise InputError("Band quality flags must be 0 (good) or 1 (flagged).")
         undefined = sorted(set(scl.ravel().tolist()) - set(SCL_MEANING))
         if undefined:
             raise InputError(f"Quality layer contains undefined classes: {undefined}.")
@@ -103,12 +113,12 @@ class Observation:
         nir = np.where(np.isin(nir_dn, special), np.nan, nir_dn + float(nir_offset))
         saturated = (green_dn == DN_SATURATED) | (nir_dn == DN_SATURATED)
         index = ndwi(green, nir)
-        usable = np.isin(scl, SCL_USABLE)
+        usable = np.isin(scl, SCL_USABLE) & (band_flagged == 0)
         water = classify(index, usable)
         sensitive = np.zeros(water.shape, dtype=bool)
         for threshold in SENSITIVITY_THRESHOLDS:
             sensitive |= classify(index, usable, threshold) != water
-        return cls(green, nir, saturated, scl, index, water, sensitive)
+        return cls(green, nir, saturated, band_flagged, scl, index, water, sensitive)
 
     def unknown_reason(self, row: int, col: int) -> str | None:
         if self.water[row, col] != UNKNOWN:
@@ -116,6 +126,8 @@ class Observation:
         scl = int(self.scl[row, col])
         if scl not in SCL_USABLE:
             return f"quality layer marks this cell as {SCL_MEANING[scl]}"
+        if self.band_flagged[row, col]:
+            return "a spectral band is flagged as faulty by its own quality mask"
         if self.saturated[row, col]:
             return "a spectral band is saturated here"
         green, nir = self.green[row, col], self.nir[row, col]

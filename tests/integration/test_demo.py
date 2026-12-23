@@ -152,6 +152,7 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("terrain.manifest.vertical_reference", "unknown", "vertical reference"),
         ("gauge.zero_reference", "unknown", "zero reference"),
         ("optical.event.nir_offset", None, "nir_offset"),
+        ("optical.event.band_flagged", None, "band_flagged"),
         ("optical.event.quantification", 0, "quantification"),
         ("optical.event.acquired_at", "2001-05-05T09:40:00", "UTC offset"),
         ("optical.event.green_dn", [[1, 2]], "4 rows"),

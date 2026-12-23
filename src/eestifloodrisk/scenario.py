@@ -154,6 +154,7 @@ def _build(root, digest: str) -> Scenario:
         observations[name] = Observation.from_digital_numbers(
             green_dn=_array(record, "green_dn", where, grid.shape, (int,)),
             nir_dn=_array(record, "nir_dn", where, grid.shape, (int,)),
+            band_flagged=_array(record, "band_flagged", where, grid.shape, (int,)),
             scl=_array(record, "scl", where, grid.shape, (int,)),
             green_offset=_get(record, "green_offset", int, where),
             nir_offset=_get(record, "nir_offset", int, where),

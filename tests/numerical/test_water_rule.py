@@ -60,9 +60,10 @@ def test_undefined_index_is_unknown(green, nir):
     assert water == UNKNOWN
 
 
-def observation(green_dn, nir_dn, scl, offsets=(-1000, -1000)):
+def observation(green_dn, nir_dn, scl, offsets=(-1000, -1000), flagged=None):
+    flags = np.zeros_like(scl) if flagged is None else np.array(flagged)
     return Observation.from_digital_numbers(
-        np.array(green_dn), np.array(nir_dn), np.array(scl), *offsets, 10000
+        np.array(green_dn), np.array(nir_dn), flags, np.array(scl), *offsets, 10000
     )
 
 
@@ -72,6 +73,13 @@ def test_num_06_quality_mask_beats_a_valid_water_index(scl):
     assert result.index[0, 0] == 0.5
     assert result.water[0, 0] == UNKNOWN
     assert result.unknown_reason(0, 0).startswith("quality layer")
+
+
+def test_band_quality_mask_beats_a_usable_quality_class():
+    result = observation([[4000]], [[2000]], [[6]], flagged=[[1]])
+    assert result.index[0, 0] == 0.5
+    assert result.water[0, 0] == UNKNOWN
+    assert "own quality mask" in result.unknown_reason(0, 0)
 
 
 @pytest.mark.parametrize("scl", [4, 5, 6])
@@ -126,6 +134,7 @@ def test_threshold_sensitivity_boundaries(green_dn, nir_dn, sensitive):
     ("change", "message"),
     [
         ({"scl": [[12]]}, "undefined classes"),
+        ({"flagged": [[2]]}, "quality flags"),
         ({"green_dn": [[-1]]}, "outside 0 to 65535"),
         ({"nir_dn": [[65536]]}, "outside 0 to 65535"),
         ({"nir_dn": [[1, 2]]}, "different shapes"),
