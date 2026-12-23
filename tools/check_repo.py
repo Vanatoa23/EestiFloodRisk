@@ -23,10 +23,19 @@ APPROVED_PATHS = re.compile(
     r"|docs/(?:architecture|data-sources|limitations|scientific-method|validation)\.md"
     r"|tools/check_repo\.py|\.github/workflows/ci\.yml"
 )
+REQUIRED_PATHS = {
+    "README.md",
+    ".github/workflows/ci.yml",
+    "docs/architecture.md",
+    "docs/data-sources.md",
+    "docs/limitations.md",
+    "docs/scientific-method.md",
+    "docs/validation.md",
+}
 FORBIDDEN = {
     "email address": re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[A-Za-z]{2,}"),
     "local path": re.compile(
-        r"\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\|\bfile:/|(?<!\w)~[\\/]|(?<![\w.])/(?:home|Users|root|mnt|[a-z]/Users)/",
+        r"\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\|\bfile:/|(?<!\w)~[\\/]|\\[U]sers\\|(?<![\w.])/(?:home|Users|root|mnt|[a-z]/Users)/",
         re.I,
     ),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
@@ -63,7 +72,7 @@ def link_problem(target: str, source: str, names: set[str]) -> str | None:
     if ":" in target or target.startswith(("/", "\\")):
         return "link is neither a web address nor a relative path"
     path = posixpath.normpath(posixpath.join(posixpath.dirname(source), target.split("#")[0]))
-    if path in names or any(name.startswith(path + "/") for name in names):
+    if path == "." or path in names or any(name.startswith(path + "/") for name in names):
         return None
     return "broken link"
 
@@ -99,7 +108,7 @@ def main() -> int:
         print("No tracked files found; refusing to report success.")
         return 1
     names = {name for _, _, name in files}
-    problems = []
+    problems = [f"{name}: required file is missing" for name in sorted(REQUIRED_PATHS - names)]
     for mode, object_id, name in files:
         data = git(root, "cat-file", "blob", object_id) if mode in REGULAR_FILE_MODES else b""
         problems += check_file(mode, name, data, names)

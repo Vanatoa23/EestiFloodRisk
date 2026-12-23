@@ -22,6 +22,7 @@ tolerance is 1e-6 absolute; classes and masks must match exactly.
 | NUM-10 | Water on both dates | Not a new candidate |
 | NUM-11 | Reference missing | Comparison unknown |
 | NUM-12 | Building only touches a candidate cell edge | Zero overlap |
+| NUM-13 | Green 0.02, NIR −0.01 | Unknown, although the formula gives 3 |
 
 ## Spatial cases
 
@@ -64,10 +65,12 @@ A round trip alone does not prove that the right CRS or axis order was used.
   (Europe/Tallinn), unless EF-020 finds that the series uses another documented day
   boundary. In that case that boundary is used for every date.
 - Days flagged by the source as missing, estimated or doubtful are excluded.
-- Stages are ranked and compared as heights in EH2000: station zero valid on that day plus
-  stage. A day whose station zero is not confirmed by the source is excluded before
-  ranking. While the Tartu zero is an open issue (see
-  [scientific method](scientific-method.md)), no Tartu pair can be selected.
+- Stages stay relative to the station zero. They are ranked and compared only if the
+  source confirms that the zero did not change across the search window. If it did change
+  and the source gives the size of the change, stages are first brought to one zero. If
+  neither is confirmed, no pair can be selected. The absolute height of the zero is not
+  needed, so the open 1 cm issue in the [scientific method](scientific-method.md) does not
+  block selection.
 
 ### Search windows
 
@@ -87,27 +90,30 @@ An acquisition in the window is eligible if all of these hold:
 1. At least 80 % of the analysis cells are classified.
 2. Snow and ice (SCL class 11) cover at most 1 % of the square and none of the river.
    This is counted on the native 20 m SCL pixels whose centres lie in the square. A pixel
-   belongs to the river if its centre lies inside a watercourse polygon of the
-   topographic database. One edition of that database, recorded by its extraction date, is
-   used for every acquisition.
+   belongs to the river if its centre lies inside a flowing-water area of the topographic
+   database that belongs to the Emajõgi. The extract is taken once, in EF-020, before any
+   image is opened, and is used for every acquisition.
 3. A stage as defined above exists for its day.
-4. An official ice observation or report covering the reach on that day states that it
-   was free of ice. If there is none, the acquisition is excluded. Water temperature does
+4. An official observation or report for that calendar day, at the station or naming the
+   reach, states that the river was free of ice. If there is none, or if any official
+   source reports ice there that day, the acquisition is excluded. Water temperature does
    not count: the agency's sensors sit near the river bed and cannot show surface ice.
 
 ### Selection
 
-1. The **event** is the eligible acquisition with the highest stage height. Ties go to the
+1. The **event** is the eligible acquisition with the highest stage. Ties go to the
    earliest sensing start.
 2. The **reference** is an eligible acquisition whose day is at most 45 calendar days
-   before or after the event day, with a stage height at least 30 cm lower and at least 70 % of
-   cells classified on both dates. The smallest difference in days wins. Ties go to the
-   earlier sensing start.
+   before or after the event day and inside the same window, with a stage at least 30 cm
+   lower and at least 70 % of cells classified on both dates. The smallest difference in
+   days wins. Ties go to the earlier sensing start.
 3. If that event has no reference, the result is "no qualifying pair". A lower event is
    not substituted and the rule is not relaxed.
 
-Every acquisition considered and every exclusion is recorded with its reason. No pair is
-known to qualify yet.
+Every completed search is published, including one that ends in "no qualifying pair". The
+[selection record](data-sources.md) lists every acquisition considered with its stage, ice
+evidence, coverage values, the outcome of each condition and the reason for exclusion. No
+pair is known to qualify yet.
 
 ## Holdouts (frozen)
 
@@ -149,10 +155,9 @@ withheld without them, because event-date labels cannot tell new water from perm
 water.
 
 A label counts for a date only if it was observed within 3 hours of the satellite
-overpass, or within 24 hours if the nearest station's hourly level stayed within 5 cm for
-the whole time between the two. Any other label is treated as unknown truth. These limits
-are engineering choices fixed in advance. Places whose true state is unknown on a
-needed date are left out and counted. Unknown predictions are left out of the confusion
+overpass. Any other label is treated as unknown truth. The limit is an engineering choice
+fixed in advance. Places whose true state is unknown on a needed date are left out and
+counted. Unknown predictions are left out of the confusion
 matrix and counted in the abstention rate.
 
 Reported together for each: confusion matrix, precision, recall, F1, intersection over union,
