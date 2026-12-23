@@ -28,7 +28,7 @@ Three questions are decided separately for each dataset.
 | Elevation data | Yes | Unresolved | Unresolved | The elevation page points to an open data licence, but the licence text defines its object as the topographic database while also giving elevation attribution examples. Scope to be confirmed. |
 | Sentinel-1 and Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
 | River stage, historical daily series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
-| Ice observations | Unresolved | Unresolved | Unresolved | No dataset located yet |
+| Ice observations | Unresolved | Unresolved | Unresolved | Candidates: station ice observations and the hydrological yearbooks in the same catalogue. Daily coverage of the reach and terms are not verified |
 | Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
 
 "Unresolved" counts as "no". The decision is checked at each step it governs: before
@@ -40,6 +40,8 @@ Required notices:
 
 - Land and Spatial Development Board data: licensor, dataset title and data or extraction
   date, plus the licence link whenever the data or a product containing it is published.
+  The licensor may ask in writing for the source reference to be removed. The project must
+  then remove it from everything it publishes or redistributes.
 - River stage: Estonian Environment Agency, dataset title, extraction date, a link to CC BY
   4.0 and a note of any changes made.
 - Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
@@ -65,5 +67,11 @@ pipeline.
 
 A field that does not apply is recorded as "not applicable" with a reason, not omitted.
 Integrity digests of external source files and the saved catalogue response are kept
-privately with the raw data. Every result carries an identifier that leads to the exact
-input digests and catalogue response behind it.
+privately with the raw data.
+
+Every published real-data result comes with a public selection record that needs no
+account to read: exact product identifiers and editions, the checksums the provider itself
+publishes, the catalogue query and its date, every acquisition considered, and the reason
+for each exclusion. A reader can repeat the selection from it. What the reader cannot do
+is compare their files with this project's own digests, or detect that a provider changed
+a catalogue without notice. That limit is stated with the result.

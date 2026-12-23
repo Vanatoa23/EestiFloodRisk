@@ -39,8 +39,16 @@ reflectance = (DN + offset of that band) / quantification
 | Not stated | Rejected |
 
 The quantification value must be present, finite and positive, otherwise the product is
-rejected. Before conversion, DN 0 (nodata) and DN 65535 (saturated) become unknown. This
-check is separate from the quality classes below, which are coarser.
+rejected. Before conversion, a cell becomes unknown if either band
+
+- holds a special value declared in the product metadata (nodata, usually 0, or saturated,
+  usually 65535), or
+- is flagged by that band's own quality mask in the product (saturated, defective, no data
+  or lost data).
+
+A product without the declared special values or without the band quality masks is
+rejected. These checks come before, and in addition to, the coarser quality classes
+below.
 
 Negative reflectance is a legitimate product value over very dark surfaces, but it can
 push the index outside −1 to 1. Rule B0 therefore treats it as unknown. This is a choice,
@@ -53,7 +61,7 @@ possible and is kept.
 NDWI = (green - NIR) / (green + NIR)      green = B03, NIR = B08, both 10 m
 water      if NDWI > 0
 non-water  if NDWI <= 0
-unknown    if either band is missing, non-finite or negative,
+unknown    if either band is missing, flagged, non-finite or negative,
            if green + NIR = 0, or if the quality class is not usable
 ```
 

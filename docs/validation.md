@@ -64,11 +64,25 @@ A round trip alone does not prove that the right CRS or axis order was used.
   (Europe/Tallinn), unless EF-020 finds that the series uses another documented day
   boundary. In that case that boundary is used for every date.
 - Days flagged by the source as missing, estimated or doubtful are excluded.
-- Two dates are compared only if the source confirms the same station zero for both.
+- Stages are ranked and compared as heights in EH2000: station zero valid on that day plus
+  stage. A day whose station zero is not confirmed by the source is excluded before
+  ranking. While the Tartu zero is an open issue (see
+  [scientific method](scientific-method.md)), no Tartu pair can be selected.
+
+### Search windows
+
+The rule below takes a place and a window. The windows are 1 March to 30 June of the
+stated years.
+
+| Purpose | Place | Years | Treatment |
+|---|---|---|---|
+| Development | Pilot square | 2023 and 2024 | Pooled: one pair from both years |
+| Time holdout | Pilot square | 2025 | One pair |
+| Place holdout | Rannu-Jõesuu square | 2023, 2024, 2025 | Separate: at most one pair per year |
 
 ### Eligibility
 
-An acquisition from 1 March to 30 June in 2023 or 2024 is eligible if all of these hold:
+An acquisition in the window is eligible if all of these hold:
 
 1. At least 80 % of the analysis cells are classified.
 2. Snow and ice (SCL class 11) cover at most 1 % of the square and none of the river.
@@ -83,10 +97,10 @@ An acquisition from 1 March to 30 June in 2023 or 2024 is eligible if all of the
 
 ### Selection
 
-1. The **event** is the eligible acquisition with the highest stage. Ties go to the
+1. The **event** is the eligible acquisition with the highest stage height. Ties go to the
    earliest sensing start.
 2. The **reference** is an eligible acquisition whose day is at most 45 calendar days
-   before or after the event day, with a stage at least 30 cm lower and at least 70 % of
+   before or after the event day, with a stage height at least 30 cm lower and at least 70 % of
    cells classified on both dates. The smallest difference in days wins. Ties go to the
    earlier sensing start.
 3. If that event has no reference, the result is "no qualifying pair". A lower event is
@@ -104,8 +118,8 @@ known to qualify yet.
 | Stress case | Pilot square | February 2025 | Described, never scored |
 
 The place holdout is on another reach of the Emajõgi, over 30 km from the pilot, and
-shares no cells with it. Each scored holdout uses the selection rule above unchanged,
-separately for each year, with the stage of its own station.
+shares no cells with it. Each scored holdout uses the eligibility and selection rules above
+with its own window and the stage of its own station.
 
 In the stress case ice or cloud may make the imagery unusable. "Unusable" is then the
 correct answer.
@@ -134,8 +148,10 @@ water candidate". It needs independent labels for **both** dates at the same pla
 withheld without them, because event-date labels cannot tell new water from permanent
 water.
 
-A label counts for a date only if it describes the same calendar day, or if the labelling
-rule, fixed in advance, justifies a longer gap. Places whose true state is unknown on a
+A label counts for a date only if it was observed within 3 hours of the satellite
+overpass, or within 24 hours if the nearest station's hourly level stayed within 5 cm for
+the whole time between the two. Any other label is treated as unknown truth. These limits
+are engineering choices fixed in advance. Places whose true state is unknown on a
 needed date are left out and counted. Unknown predictions are left out of the confusion
 matrix and counted in the abstention rate.
 
