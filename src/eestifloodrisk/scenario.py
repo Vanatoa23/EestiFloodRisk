@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from eestifloodrisk.decimals import MAX_NUMBER, parse_decimal
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.exposure import Point, parse_polygon
 from eestifloodrisk.gauge import Stage
@@ -23,9 +24,15 @@ SYNTHETIC_CRS = "LOCAL-SYNTHETIC"
 SYNTHETIC_HEIGHT = "LOCAL-SYNTHETIC-HEIGHT"
 CELL_M = 10
 MIN_TERRAIN_COVERAGE_PCT = 99
+# Conventions this version can honour. The optical one is checked against each date.
+MISSING_VALUES = {
+    "terrain": "null",
+    "gauge": "no missing values",
+    "building": "no missing values",
+}
 MIN_HEIGHT_M, MAX_HEIGHT_M = -500, 9000
 MIN_STAGE_CM, MAX_STAGE_CM = -500, 5000
-MAX_NUMBER = 1e9  # far beyond any valid coordinate, height or digital number
+MAX_NESTING = 20
 UNITS = {"optical": "DN", "gauge": "cm", "terrain": "m", "building": "m"}
 
 
@@ -45,8 +52,8 @@ class Scenario:
     manifests: dict[str, dict]
 
 
-def _in_range(value: int | float) -> bool:
-    return abs(value) <= MAX_NUMBER  # false for infinity and NaN, exact for huge integers
+def _in_range(value: int | Decimal) -> bool:
+    return -MAX_NUMBER <= value <= MAX_NUMBER
 
 
 def _get(container, key: str, kind, where: str):
@@ -54,7 +61,7 @@ def _get(container, key: str, kind, where: str):
     kinds = kind if isinstance(kind, tuple) else (kind,)
     if type(value) not in kinds:
         raise InputError(f"'{where}.{key}' is missing or has the wrong type.")
-    if type(value) in (int, float) and not _in_range(value):
+    if type(value) in (int, Decimal) and not _in_range(value):
         raise InputError(f"'{where}.{key}' must be a finite number of a plausible size.")
     if type(value) is str and not value.strip():
         raise InputError(f"'{where}.{key}' must not be empty.")
@@ -102,26 +109,28 @@ def _stage(gauge, name: str, observed: datetime) -> Stage:
         raise InputError(f"'{where}.date' is not the day of the satellite observation.")
     return Stage(
         day=day,
-        stage_cm=Decimal(str(_get(record, "stage_cm", (int, float), where))),
+        stage_cm=Decimal(_get(record, "stage_cm", (int, Decimal), where)),
         meaning=_get(gauge, "meaning", str, "gauge"),
-        zero_m=Decimal(str(_get(gauge, "zero_m", (int, float), "gauge"))),
+        zero_m=Decimal(_get(gauge, "zero_m", (int, Decimal), "gauge")),
         zero_reference=_get(gauge, "zero_reference", str, "gauge"),
         zero_verified_for_day=_get(record, "zero_verified", bool, where),
     )
 
 
-def _check_text(value) -> None:
+def _check_text(value, depth: int = 0) -> None:
     """Refuse control characters and broken Unicode, which could corrupt the report."""
+    if depth > MAX_NESTING:
+        raise InputError("Scenario is nested too deeply.")
     if isinstance(value, str):
         if not value.isprintable():
             raise InputError("Scenario contains text with unprintable characters.")
     elif isinstance(value, dict):
         for key, item in value.items():
             _check_text(key)
-            _check_text(item)
+            _check_text(item, depth + 1)
     elif isinstance(value, list):
         for item in value:
-            _check_text(item)
+            _check_text(item, depth + 1)
 
 
 def _check_range(value, low: float, high: float, what: str) -> None:
@@ -135,17 +144,18 @@ def _observation(record, where: str, shape) -> Observation:
         raise InputError(f"'{where}.processing_baseline' must look like 04.00.")
     names = ("green_offset", "nir_offset")
     if baseline < "04.00":  # the offset fields did not exist yet
-        if any(record.get(name, 0) != 0 for name in names):
-            raise InputError(f"'{where}' has an offset, but baselines before 04.00 have none.")
+        if any(name in record for name in names):
+            raise InputError(f"'{where}' has offset fields, but baselines before 04.00 have none.")
         offsets = dict.fromkeys(names, 0)
     else:
         offsets = {name: _get(record, name, int, where) for name in names}
     return Observation.from_digital_numbers(
         green_dn=_array(record, "green_dn", where, shape, (int,)),
         nir_dn=_array(record, "nir_dn", where, shape, (int,)),
-        band_flagged=_array(record, "band_flagged", where, shape, (int,)),
+        green_flagged=_array(record, "green_flagged", where, shape, (int,)),
+        nir_flagged=_array(record, "nir_flagged", where, shape, (int,)),
         scl=_array(record, "scl", where, shape, (int,)),
-        quantification=_get(record, "quantification", (int, float), where),
+        quantification=_get(record, "quantification", (int, Decimal), where),
         nodata_dn=_get(record, "nodata_dn", int, where),
         saturated_dn=_get(record, "saturated_dn", int, where),
         **offsets,
@@ -171,7 +181,12 @@ def load(path: Path | None = None) -> Scenario:
     except OSError as error:
         raise InputError(f"Cannot read scenario file: {error.strerror}.") from error
     try:
-        root = json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_keys)
+        root = json.loads(
+            raw,
+            parse_float=parse_decimal,
+            parse_constant=_reject_constant,
+            object_pairs_hook=_unique_keys,
+        )
     except InputError:
         raise
     except (ValueError, RecursionError) as error:
@@ -183,7 +198,7 @@ def load(path: Path | None = None) -> Scenario:
 def _build(root, digest: str) -> Scenario:
     title = _get(root, "title", str, "scenario")
     spec = _get(root, "grid", dict, "scenario")
-    number = (int, float)
+    number = (int, Decimal)
     grid = Grid(
         crs=_get(spec, "crs", str, "grid"),
         # Whole metres keep every cell edge exact.
@@ -209,8 +224,12 @@ def _build(root, digest: str) -> Scenario:
         bounds = f"x {grid.xmin} to {grid.xmax:.0f}, y {grid.ymin:.0f} to {grid.ymax}"
         if manifests[name]["bounds"] != bounds:
             raise InputError(f"Manifest bounds of '{name}' do not match the grid ({bounds}).")
-    if manifests["terrain"]["missing_value"] != "null":
-        raise InputError("Terrain must mark missing values as null, and its manifest must say so.")
+    for name in ("optical", "building"):
+        if isinstance(manifests[name]["vertical_reference"], str):
+            raise InputError(f"Dataset '{name}' has no heights, so it has no vertical reference.")
+    for name, convention in MISSING_VALUES.items():
+        if manifests[name]["missing_value"] != convention:
+            raise InputError(f"Manifest missing value of '{name}' must be '{convention}'.")
     for name in ("terrain", "gauge"):
         if manifests[name]["vertical_reference"] != SYNTHETIC_HEIGHT:
             raise InputError(f"The {name} vertical reference is not the synthetic height system.")
@@ -225,7 +244,7 @@ def _build(root, digest: str) -> Scenario:
         if manifests["optical"]["missing_value"] != declared:
             raise InputError(f"'{where}.nodata_dn' does not match the manifest missing value.")
 
-    terrain = _array(data["terrain"], "height_m", "terrain", grid.shape, (int, float, type(None)))
+    terrain = _array(data["terrain"], "height_m", "terrain", grid.shape, (int, Decimal, type(None)))
     for height in terrain[np.isfinite(terrain)]:
         _check_range(height, MIN_HEIGHT_M, MAX_HEIGHT_M, "Terrain heights in metres")
     gauge = data["gauge"]

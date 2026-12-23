@@ -53,9 +53,12 @@ def check_manifest(name: str, manifest, crs: str, units: str) -> None:
         raise InputError(
             f"Dataset '{name}' is not marked synthetic. This version cannot process real data."
         )
+    unknown = sorted(set(manifest) - {*REQUIRED, "data_kind", "permissions"})
+    if unknown:
+        raise InputError(f"Manifest of '{name}' has unknown fields: {', '.join(unknown)}.")
     missing = [field for field in REQUIRED if not _filled(field, manifest.get(field))]
     permissions = manifest.get("permissions")
-    if not isinstance(permissions, dict):
+    if not isinstance(permissions, dict) or set(permissions) - set(PERMISSIONS):
         permissions = {}
     missing += [f"permissions.{p}" for p in PERMISSIONS if type(permissions.get(p)) is not bool]
     if missing:

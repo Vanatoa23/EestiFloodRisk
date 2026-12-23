@@ -3,16 +3,17 @@
 Rational arithmetic keeps edge contact at exactly zero area.
 """
 
+from decimal import Decimal
 from fractions import Fraction
 
 import numpy as np
 
+from eestifloodrisk.decimals import MAX_NUMBER
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.grid import Grid
 from eestifloodrisk.water import CANDIDATE, UNKNOWN
 
 Point = tuple[Fraction, Fraction]
-MAX_COORDINATE = 1e9
 
 
 def _doubled_area(ring: list[Point]) -> Fraction:
@@ -50,7 +51,9 @@ def parse_polygon(coordinates) -> list[Point]:
         if not (
             isinstance(vertex, list)
             and len(vertex) == 2
-            and all(type(v) in (int, float) and abs(v) <= MAX_COORDINATE for v in vertex)
+            and all(
+                type(v) in (int, float, Decimal) and -MAX_NUMBER <= v <= MAX_NUMBER for v in vertex
+            )
         ):
             raise InputError(
                 "Building polygon vertices must be pairs of finite numbers of a plausible size."

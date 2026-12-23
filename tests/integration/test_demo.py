@@ -137,7 +137,13 @@ def test_terrain_gate_at_its_boundary(tmp_path, valid, available):
     for name in ("optical", "terrain"):
         scenario[name]["manifest"]["bounds"] = "x 0 to 100, y 0 to 100"
     for date in ("reference", "event"):
-        for key, value in {"green_dn": 2000, "nir_dn": 4000, "scl": 4, "band_flagged": 0}.items():
+        for key, value in {
+            "green_dn": 2000,
+            "nir_dn": 4000,
+            "scl": 4,
+            "green_flagged": 0,
+            "nir_flagged": 0,
+        }.items():
             scenario["optical"][date][key] = [[value] * 10 for _ in range(10)]
     heights = [30.5] * valid + [None] * (100 - valid)
     scenario["terrain"]["height_m"] = [heights[i : i + 10] for i in range(0, 100, 10)]
@@ -167,7 +173,7 @@ def test_older_baseline_needs_no_offset_fields(tmp_path):
     file.write_text(json.dumps(scenario), encoding="utf-8")
     result = result_at(15, 25, "--scenario", file)
     # Without an offset the event cell is (4000 - 2000) / (4000 + 2000).
-    assert result["observations"]["event"]["ndwi"] == 0.333333
+    assert result["observations"]["event"]["ndwi"] == pytest.approx(1 / 3, abs=1e-6)
 
 
 def test_non_latin_title_never_breaks_the_console(changed, monkeypatch):
@@ -229,15 +235,21 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("gauge.event.stage_cm", -999, "Station stage"),
         ("gauge.zero_m", -9999, "Station zero"),
         ("gauge.x", 1e300, "plausible size"),
-        ("terrain.height_m", [[1e300] * 4] * 4, "implausible size"),
+        ("terrain.height_m", [[1e300] * 4] * 4, "plausible size"),
         ("building.polygon", [[0, 0], [10**400, 0], [0, 10]], "plausible size"),
         ("optical.manifest.missing_value", "digital number 4000", "missing value"),
         ("optical.event.saturated_dn", None, "saturated_dn"),
         ("optical.event.processing_baseline", None, "processing_baseline"),
-        ("optical.event.processing_baseline", "03.01", "before 04.00"),
+        ("optical.event.processing_baseline", "03.01", "before 04.00 have none"),
         ("optical.event.quantification", True, "wrong type"),
         ("optical.event.nir_offset", None, "nir_offset"),
-        ("optical.event.band_flagged", None, "band_flagged"),
+        ("optical.event.green_flagged", None, "green_flagged"),
+        ("optical.event.nir_flagged", None, "nir_flagged"),
+        ("building.manifest.vertical_reference", "EH2000", "no heights"),
+        ("optical.manifest.vertical_reference", "EH2000", "no heights"),
+        ("gauge.manifest.missing_value", "-99 is missing", "missing value"),
+        ("optical.manifest.note", 1.5, "unknown fields"),
+        ("title", json.loads("[" * 200 + "0" + "]" * 200), "nested too deeply"),
         ("optical.event.quantification", 0, "quantification"),
         ("optical.event.acquired_at", "2001-05-05T09:40:00", "UTC offset"),
         ("optical.event.acquired_at", "0001-01-01T00:00:00+14:00", "1970 and 2100"),
@@ -273,7 +285,57 @@ def test_overflowing_decimal_in_a_layer_is_rejected(tmp_path):
     text = json.dumps(FIXTURE).replace("[30.5, 31.5,", "[1e309, 31.5,")
     assert "1e309" in text
     (tmp_path / "big.json").write_text(text, encoding="utf-8")
-    assert "implausible size" in run("--scenario", tmp_path / "big.json").stderr
+    assert "plausible size" in run("--scenario", tmp_path / "big.json").stderr
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "cell"),
+    [
+        ("15", "40.000000000000001", None),
+        ("39.999999999999999", "25", (1, 3)),
+        ("9.9999999999999999999", "25", (1, 0)),
+        ("15", "0", None),
+        ("15", "0.000000000000000000001", (3, 1)),
+    ],
+)
+def test_coordinates_are_used_exactly_as_typed(x, y, cell):
+    if cell is None:
+        done = run("--x", x, "--y", y)
+        assert done.returncode == 2
+        assert y in done.stderr
+    else:
+        location = result_at(x, y)["location"]
+        assert (location["row"], location["column"]) == cell
+        assert (location["x"], location["y"]) == (x, y)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "1e999999999", "1e-999999", "ten", ""])
+def test_unusable_coordinates_are_refused(value):
+    done = run(f"--x={value}")
+    assert done.returncode == 2
+    assert "Traceback" not in done.stderr
+
+
+def test_very_narrow_footprint_keeps_its_area(tmp_path):
+    text = json.dumps(FIXTURE)
+    old = json.dumps(FIXTURE["building"]["polygon"])
+    left = "19.999999999999999"
+    assert text.count(old) == 1
+    file = tmp_path / "narrow.json"
+    file.write_text(text.replace(old, f"[[{left},21],[20,21],[20,22],[{left},22]]"), "utf-8")
+    overlap = result_at(15, 25, "--scenario", file)["building_overlap"]
+    assert overlap["newly_detected_candidate_overlap_m2"] == pytest.approx(1e-15, rel=1e-9)
+
+
+def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):
+    scenario = copy.deepcopy(FIXTURE)
+    event = scenario["optical"]["event"]
+    event.update(green_offset=65535, nir_offset=65535)
+    event["green_dn"][1][1], event["nir_dn"][1][1] = 55470, 33469  # 22001 / 220009
+    file = tmp_path / "scenario.json"
+    file.write_text(json.dumps(scenario), encoding="utf-8")
+    assert "NDWI 0.1000005)" in run("--scenario", file).stdout
+    assert result_at(15, 25, "--scenario", file)["observations"]["event"]["ndwi"] > 0.1
 
 
 def test_contact_at_a_decimal_vertex_stays_zero(changed):

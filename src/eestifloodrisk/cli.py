@@ -4,9 +4,17 @@ import sys
 from pathlib import Path
 
 from eestifloodrisk import __version__
+from eestifloodrisk.decimals import parse_decimal
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.report import build, render
 from eestifloodrisk.scenario import load
+
+
+def coordinate(text: str):
+    try:
+        return parse_decimal(text)
+    except InputError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,8 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="run the synthetic demonstration")
-    demo.add_argument("--x", type=float, default=15.0, help="metres east (default: 15)")
-    demo.add_argument("--y", type=float, default=25.0, help="metres north (default: 25)")
+    demo.add_argument("--x", type=coordinate, default="15", help="metres east (default: 15)")
+    demo.add_argument("--y", type=coordinate, default="25", help="metres north (default: 25)")
     demo.add_argument("--format", choices=("text", "json"), default="text")
     demo.add_argument("--scenario", type=Path, help="another synthetic scenario file")
     options = parser.parse_args(argv)

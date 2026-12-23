@@ -2,6 +2,7 @@
 
 import math
 import textwrap
+from decimal import Decimal
 
 from eestifloodrisk import METHOD_VERSION, __version__
 from eestifloodrisk.errors import InputError
@@ -14,6 +15,8 @@ from eestifloodrisk.water import (
     NO_LONGER,
     NO_WATER,
     NON_WATER,
+    SENSITIVITY_THRESHOLDS,
+    THRESHOLD,
     UNKNOWN,
     WATER,
     Observation,
@@ -43,7 +46,7 @@ def _date(observation: Observation, row: int, col: int) -> dict:
     known = observation.water[row, col] != UNKNOWN
     return {
         "class": CLASS_TEXT[int(observation.water[row, col])],
-        "ndwi": round(float(index), 6) if known else None,
+        "ndwi": float(index) if known else None,
         "unknown_reason": observation.unknown_reason(row, col),
     }
 
@@ -63,7 +66,7 @@ def _stage(stage) -> dict:
     }
 
 
-def build(scenario: Scenario, x: float, y: float) -> dict:
+def build(scenario: Scenario, x: Decimal, y: Decimal) -> dict:
     grid, pair = scenario.grid, scenario.pair
     row, col = grid.cell_at(x, y)
     category, reasons = pair.evidence_at(row, col)
@@ -80,8 +83,8 @@ def build(scenario: Scenario, x: float, y: float) -> dict:
         "meaning": MEANING,
         "scenario": scenario.title,
         "location": {
-            "x": x,
-            "y": y,
+            "x": f"{x:f}",  # text keeps every decimal the user gave
+            "y": f"{y:f}",
             "crs": grid.crs,
             "row": row,
             "column": col,
@@ -101,7 +104,7 @@ def build(scenario: Scenario, x: float, y: float) -> dict:
         },
         "gauge": {
             "station": scenario.station_name,
-            "distance_m": round(distance_m(x, y, *scenario.station_xy), 1),
+            "distance_m": round(distance_m(float(x), float(y), *scenario.station_xy), 1),
             **{name: _stage(scenario.stages[name]) for name in dates},
         },
         "terrain": {
@@ -133,11 +136,17 @@ def _area(square_metres: float) -> str:
 
 
 def _index(value: float) -> str:
-    return f"{value:.6f}".rstrip("0").rstrip(".")
+    """Shortest text, from three decimals, that stays on the same side of each threshold."""
+    thresholds = (THRESHOLD, *SENSITIVITY_THRESHOLDS)
+    for decimals in range(3, 18):
+        text = f"{value:.{decimals}f}"
+        if all((float(text) > t, float(text) < t) == (value > t, value < t) for t in thresholds):
+            return text.rstrip("0").rstrip(".")
+    return repr(value)
 
 
 def render(result: dict) -> str:
-    """Plain ASCII text, so it displays in any console encoding."""
+    """Readable text. Everything except text quoted from the scenario is plain ASCII."""
     location, evidence, gauge = result["location"], result["evidence"], result["gauge"]
     lines: list[str] = []
 
@@ -157,7 +166,7 @@ def render(result: dict) -> str:
     paragraph(result["meaning"])
 
     lines += ["", "Location"]
-    field("Point", f"x={location['x']:g}, y={location['y']:g} ({location['crs']}, metres)")
+    field("Point", f"x={location['x']}, y={location['y']} ({location['crs']}, metres)")
     field(
         "Cell",
         f"row {location['row'] + 1}, column {location['column'] + 1}; "

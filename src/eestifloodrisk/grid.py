@@ -2,9 +2,12 @@
 
 import math
 from dataclasses import dataclass
+from decimal import Decimal
 from fractions import Fraction
 
 from eestifloodrisk.errors import InputError
+
+Number = int | float | Decimal
 
 
 @dataclass(frozen=True)
@@ -34,7 +37,7 @@ class Grid:
     def ymin(self) -> float:
         return self.ymax - self.rows * self.cell_m
 
-    def cell_at(self, x: float, y: float) -> tuple[int, int]:
+    def cell_at(self, x: Number, y: Number) -> tuple[int, int]:
         """Return (row, column) of the cell that owns the point."""
         if not (math.isfinite(x) and math.isfinite(y)):
             raise InputError("Location coordinates must be finite numbers.")
@@ -44,7 +47,7 @@ class Grid:
         col = (Fraction(x) - Fraction(self.xmin)) // cell
         if not (0 <= row < self.rows and 0 <= col < self.cols):
             raise InputError(
-                f"Location x={x:g}, y={y:g} is outside the covered area: "
+                f"Location x={x}, y={y} is outside the covered area: "
                 f"x from {self.xmin:g} up to but not including {self.xmax:g}, "
                 f"y above {self.ymin:g} up to {self.ymax:g} ({self.crs}, metres)."
             )

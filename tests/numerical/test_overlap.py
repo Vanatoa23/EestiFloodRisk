@@ -41,7 +41,7 @@ def test_num_12_contact_without_area_is_zero(vertices):
     [
         # Right triangle; the part beyond x = 30 is a 10 by 10 triangle of 50.
         pytest.param([[20, 10], [40, 10], [20, 30]], 200, 150, id="triangle"),
-        # U shape of 900 - 100; the notch (15..25, 20..30) lies in the block of 400.
+        # U shape of 30 * 25 - 10 * 10; the notch (15..25, 20..30) lies in the block of 400.
         pytest.param(
             [[5, 5], [35, 5], [35, 30], [25, 30], [25, 20], [15, 20], [15, 30], [5, 30]],
             650,

@@ -79,7 +79,7 @@ class Observation:
     green: np.ndarray  # offset-corrected digital numbers, NaN where missing
     nir: np.ndarray
     saturated: np.ndarray
-    band_flagged: np.ndarray
+    band_flagged: np.ndarray  # either band
     scl: np.ndarray
     index: np.ndarray
     water: np.ndarray
@@ -90,7 +90,8 @@ class Observation:
         cls,
         green_dn,
         nir_dn,
-        band_flagged,
+        green_flagged,
+        nir_flagged,
         scl,
         green_offset: int,
         nir_offset: int,
@@ -100,7 +101,8 @@ class Observation:
     ):
         if not 0 < quantification < math.inf:
             raise InputError("Reflectance quantification value must be positive.")
-        if not green_dn.shape == nir_dn.shape == scl.shape == band_flagged.shape:
+        layers = (green_dn, nir_dn, green_flagged, nir_flagged, scl)
+        if len({layer.shape for layer in layers}) != 1:
             raise InputError("Bands and quality layer have different shapes.")
         if not (0 <= nodata_dn <= 65535 and 0 <= saturated_dn <= 65535):
             raise InputError("Nodata and saturation codes must be within 0 to 65535.")
@@ -111,8 +113,9 @@ class Observation:
         for name, band in (("green", green_dn), ("near-infrared", nir_dn)):
             if band.min() < 0 or band.max() > 65535:
                 raise InputError(f"The {name} band has digital numbers outside 0 to 65535.")
-        if not np.isin(band_flagged, (0, 1)).all():
+        if not all(np.isin(flags, (0, 1)).all() for flags in (green_flagged, nir_flagged)):
             raise InputError("Band quality flags must be 0 (good) or 1 (flagged).")
+        band_flagged = (green_flagged == 1) | (nir_flagged == 1)
         undefined = sorted(set(scl.ravel().tolist()) - set(SCL_MEANING))
         if undefined:
             raise InputError(f"Quality layer contains undefined classes: {undefined}.")
@@ -121,7 +124,7 @@ class Observation:
         nir = np.where(np.isin(nir_dn, special), np.nan, nir_dn + float(nir_offset))
         saturated = (green_dn == saturated_dn) | (nir_dn == saturated_dn)
         index = ndwi(green, nir)
-        usable = np.isin(scl, SCL_USABLE) & (band_flagged == 0)
+        usable = np.isin(scl, SCL_USABLE) & ~band_flagged
         water = classify(index, usable)
         sensitive = np.zeros(water.shape, dtype=bool)
         for threshold in SENSITIVITY_THRESHOLDS:
