@@ -42,6 +42,12 @@ def _segments_meet(a: Point, b: Point, c: Point, d: Point) -> bool:
     )
 
 
+def _is_coordinate(value) -> bool:
+    if type(value) not in (int, float, Decimal) or value != value:  # only NaN differs from itself
+        return False
+    return -MAX_NUMBER <= value <= MAX_NUMBER
+
+
 def parse_polygon(coordinates) -> list[Point]:
     """Validate a single exterior ring without holes. The closing vertex is optional."""
     if not isinstance(coordinates, list):
@@ -49,11 +55,7 @@ def parse_polygon(coordinates) -> list[Point]:
     ring: list[Point] = []
     for vertex in coordinates:
         if not (
-            isinstance(vertex, list)
-            and len(vertex) == 2
-            and all(
-                type(v) in (int, float, Decimal) and -MAX_NUMBER <= v <= MAX_NUMBER for v in vertex
-            )
+            isinstance(vertex, list) and len(vertex) == 2 and all(_is_coordinate(v) for v in vertex)
         ):
             raise InputError(
                 "Building polygon vertices must be pairs of finite numbers of a plausible size."

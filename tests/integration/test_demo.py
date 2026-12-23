@@ -241,6 +241,11 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("optical.event.saturated_dn", None, "saturated_dn"),
         ("optical.event.processing_baseline", None, "processing_baseline"),
         ("optical.event.processing_baseline", "03.01", "before 04.00 have none"),
+        ("optical.event.processing_baseline", "\uff10\uff13.01", "must look like"),
+        ("grid.cell_m", 9.5, "wrong type"),
+        ("optical.event.acquired_at", "2001-05-05T09:40:00+00:60", "written like"),
+        ("optical.event.acquired_at", "20010505T094000+0000", "written like"),
+        ("gauge.event.date", "20010505", "written like"),
         ("optical.event.quantification", True, "wrong type"),
         ("optical.event.nir_offset", None, "nir_offset"),
         ("optical.event.green_flagged", None, "green_flagged"),
@@ -309,7 +314,23 @@ def test_coordinates_are_used_exactly_as_typed(x, y, cell):
         assert (location["x"], location["y"]) == (x, y)
 
 
-@pytest.mark.parametrize("value", ["nan", "inf", "1e999999999", "1e-999999", "ten", ""])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "nan",
+        "inf",
+        "1e999999999",
+        "0e999999999",
+        "0e9999",
+        "1e-999999",
+        "ten",
+        "",
+        "15\t",
+        " 15",
+        "1_5",
+        "\uff11\uff15",
+    ],
+)
 def test_unusable_coordinates_are_refused(value):
     done = run(f"--x={value}")
     assert done.returncode == 2
@@ -342,6 +363,16 @@ def test_contact_at_a_decimal_vertex_stays_zero(changed):
     polygon = [[9.9, 20], [10, 20], [10, 30], [9.9, 30]]  # touches the candidate cell at x = 10
     result = json.loads(changed("building.polygon", polygon, "--format", "json").stdout)
     assert result["building_overlap"]["newly_detected_candidate_overlap_m2"] == 0
+
+
+@pytest.mark.parametrize("number", ["0e999999999", "0e9999", "1e309"])
+def test_extreme_exponents_in_a_layer_are_rejected(tmp_path, number):
+    text = json.dumps(FIXTURE).replace("[30.5, 31.5,", f"[{number}, 31.5,")
+    assert number in text
+    (tmp_path / "exponent.json").write_text(text, encoding="utf-8")
+    done = run("--scenario", tmp_path / "exponent.json")
+    assert done.returncode == 2
+    assert "plausible size" in done.stderr
 
 
 def test_location_and_file_problems_are_explained(tmp_path):

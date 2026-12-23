@@ -1,20 +1,22 @@
 """Read numbers exactly as written, so rounding cannot move a point or a polygon vertex."""
 
-from decimal import Decimal, InvalidOperation
+import re
+from decimal import Decimal
 
 from eestifloodrisk.errors import InputError
 
 MAX_NUMBER = 10**9  # far beyond any valid coordinate, height or digital number
 MAX_DECIMALS = 30
+NUMBER = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,4})?")
 
 
 def parse_decimal(text: str) -> Decimal:
-    try:
-        value = Decimal(text)
-    except InvalidOperation as error:
-        raise InputError(f"'{text[:40]}' is not a number.") from error
-    if not value.is_finite() or not -MAX_NUMBER <= value <= MAX_NUMBER:
-        raise InputError(f"'{text[:40]}' is not a finite number of a plausible size.")
+    shown = ascii(text[:40])
+    if not NUMBER.fullmatch(text):
+        raise InputError(f"{shown} is not a number of a plausible size, such as 15 or 15.5.")
+    value = Decimal(text)
+    if not -MAX_NUMBER <= value <= MAX_NUMBER or value.as_tuple().exponent > 9:
+        raise InputError(f"{shown} is not a number of a plausible size.")
     if value.as_tuple().exponent < -MAX_DECIMALS:
-        raise InputError(f"'{text[:40]}' has more than {MAX_DECIMALS} decimals.")
+        raise InputError(f"{shown} has more than {MAX_DECIMALS} decimals.")
     return value

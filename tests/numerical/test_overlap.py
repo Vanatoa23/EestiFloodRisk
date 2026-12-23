@@ -1,5 +1,7 @@
 """NUM-09 and NUM-12 of docs/validation.md, and areas worked out by hand."""
 
+from decimal import Decimal
+
 import numpy as np
 import pytest
 
@@ -83,6 +85,7 @@ def test_unknown_sensitive_and_outside_areas_are_reported_separately():
         pytest.param([[0, 0], [10, 0]], id="two vertices"),
         pytest.param([[0, 0], [10, 0], [0, 0], [0, 10]], id="repeated vertex"),
         pytest.param([[0, 0], [10, float("nan")], [0, 10]], id="not a number"),
+        pytest.param([[0, 0], [Decimal("NaN"), 0], [0, 10]], id="decimal not a number"),
         pytest.param([[0, 0], [True, 0], [0, 10]], id="boolean"),
         pytest.param([[0, 0], [10, 0, 5], [0, 10]], id="three coordinates"),
         pytest.param("polygon", id="not a list"),

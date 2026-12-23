@@ -88,6 +88,8 @@ def _time(container, key: str, where: str) -> datetime:
         value = datetime.fromisoformat(text)
     except ValueError as error:
         raise InputError(f"'{where}.{key}' is not an ISO 8601 time.") from error
+    if value.isoformat() != text:
+        raise InputError(f"'{where}.{key}' must be written like 2001-05-05T09:40:00+00:00.")
     if value.utcoffset() is None:
         raise InputError(f"'{where}.{key}' needs an explicit UTC offset.")
     if not 1970 <= value.year <= 2100:
@@ -102,6 +104,8 @@ def _stage(gauge, name: str, observed: datetime) -> Stage:
         day = date.fromisoformat(_get(record, "date", str, where))
     except ValueError as error:
         raise InputError(f"'{where}.date' is not an ISO 8601 date.") from error
+    if day.isoformat() != record["date"]:
+        raise InputError(f"'{where}.date' must be written like 2001-05-05.")
     offset = _get(gauge, "day_utc_offset_hours", int, "gauge")
     if not -12 <= offset <= 14:
         raise InputError("'gauge.day_utc_offset_hours' must be between -12 and 14.")
@@ -140,7 +144,7 @@ def _check_range(value, low: float, high: float, what: str) -> None:
 
 def _observation(record, where: str, shape) -> Observation:
     baseline = _get(record, "processing_baseline", str, where)
-    if not re.fullmatch(r"\d\d\.\d\d", baseline):
+    if not re.fullmatch(r"[0-9]{2}\.[0-9]{2}", baseline):
         raise InputError(f"'{where}.processing_baseline' must look like 04.00.")
     names = ("green_offset", "nir_offset")
     if baseline < "04.00":  # the offset fields did not exist yet
@@ -204,7 +208,7 @@ def _build(root, digest: str) -> Scenario:
         # Whole metres keep every cell edge exact.
         xmin=_get(spec, "xmin", int, "grid"),
         ymax=_get(spec, "ymax", int, "grid"),
-        cell_m=float(_get(spec, "cell_m", number, "grid")),
+        cell_m=_get(spec, "cell_m", int, "grid"),
         rows=_get(spec, "rows", int, "grid"),
         cols=_get(spec, "cols", int, "grid"),
     )
