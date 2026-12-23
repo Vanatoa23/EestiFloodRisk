@@ -1,0 +1,4 @@
+hatchling
+numpy>=2.5,<3
+pytest
+ruff

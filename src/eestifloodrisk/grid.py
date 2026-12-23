@@ -1,0 +1,55 @@
+"""North-up grid. Row 0 is northernmost; a cell owns its west and north edges."""
+
+import math
+from dataclasses import dataclass
+
+from eestifloodrisk.errors import InputError
+
+
+@dataclass(frozen=True)
+class Grid:
+    crs: str
+    xmin: float
+    ymax: float
+    cell_m: float
+    rows: int
+    cols: int
+
+    def __post_init__(self):
+        if not all(math.isfinite(v) for v in (self.xmin, self.ymax, self.cell_m)):
+            raise InputError("Grid origin and cell size must be finite numbers.")
+        if self.cell_m <= 0 or self.rows < 1 or self.cols < 1:
+            raise InputError("Grid cell size, rows and columns must be positive.")
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.rows, self.cols
+
+    @property
+    def xmax(self) -> float:
+        return self.xmin + self.cols * self.cell_m
+
+    @property
+    def ymin(self) -> float:
+        return self.ymax - self.rows * self.cell_m
+
+    def cell_at(self, x: float, y: float) -> tuple[int, int]:
+        """Return (row, column) of the cell that owns the point."""
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise InputError("Location coordinates must be finite numbers.")
+        if not (self.xmin <= x < self.xmax and self.ymin < y <= self.ymax):
+            raise InputError(
+                f"Location x={x:g}, y={y:g} is outside the covered area: "
+                f"x from {self.xmin:g} up to but not including {self.xmax:g}, "
+                f"y above {self.ymin:g} up to {self.ymax:g} ({self.crs}, metres)."
+            )
+        return int((self.ymax - y) // self.cell_m), int((x - self.xmin) // self.cell_m)
+
+    def cell_bounds(self, row: int, col: int) -> tuple[float, float, float, float]:
+        """Return (west, south, east, north)."""
+        return (
+            self.xmin + col * self.cell_m,
+            self.ymax - (row + 1) * self.cell_m,
+            self.xmin + (col + 1) * self.cell_m,
+            self.ymax - row * self.cell_m,
+        )

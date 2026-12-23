@@ -1,0 +1,215 @@
+"""Location result as plain data and as readable text."""
+
+import math
+import textwrap
+
+from eestifloodrisk import METHOD_VERSION, __version__
+from eestifloodrisk.errors import InputError
+from eestifloodrisk.exposure import overlap
+from eestifloodrisk.gauge import distance_m
+from eestifloodrisk.scenario import Scenario
+from eestifloodrisk.water import (
+    BOTH,
+    CANDIDATE,
+    NO_LONGER,
+    NO_WATER,
+    NON_WATER,
+    UNKNOWN,
+    WATER,
+    Observation,
+)
+
+NOTICE = (
+    "SYNTHETIC DEMONSTRATION. All numbers are invented to test the method. "
+    "They do not describe any real place, date, river or building."
+)
+MEANING = (
+    "This is an observation comparison, not a flood probability, water depth, "
+    "damage estimate or safety statement."
+)
+CLASS_TEXT = {WATER: "water", NON_WATER: "non-water", UNKNOWN: "unknown"}
+COMPARISON_TEXT = {
+    BOTH: "water detected on both dates",
+    CANDIDATE: "newly detected water candidate",
+    NO_LONGER: "water no longer detected",
+    NO_WATER: "no water detected on either date",
+    UNKNOWN: "insufficient comparison evidence",
+}
+SYMBOL = {BOTH: "W", CANDIDATE: "N", NO_LONGER: "L", NO_WATER: ".", UNKNOWN: "?"}
+
+
+def _date(observation: Observation, row: int, col: int) -> dict:
+    index = observation.index[row, col]
+    known = observation.water[row, col] != UNKNOWN
+    return {
+        "class": CLASS_TEXT[int(observation.water[row, col])],
+        "ndwi": round(float(index), 6) if known else None,
+        "unknown_reason": observation.unknown_reason(row, col),
+    }
+
+
+def _stage(stage) -> dict:
+    try:
+        height, refusal = f"{stage.absolute_height_m():.2f}", None
+    except InputError as error:
+        height, refusal = None, str(error)
+    return {
+        "date": stage.day.isoformat(),
+        "stage_cm_above_station_zero": float(stage.stage_cm),
+        "meaning": stage.meaning,
+        "water_level_m": height,
+        "height_reference": stage.zero_reference,
+        "conversion_refused": refusal,
+    }
+
+
+def build(scenario: Scenario, x: float, y: float) -> dict:
+    grid, pair = scenario.grid, scenario.pair
+    row, col = grid.cell_at(x, y)
+    category, reasons = pair.evidence_at(row, col)
+    height = float(scenario.terrain[row, col])
+    terrain_known = scenario.terrain_qualifies and math.isfinite(height)
+    dates = {"reference": pair.reference, "event": pair.event}
+    return {
+        "notice": NOTICE,
+        "meaning": MEANING,
+        "scenario": scenario.title,
+        "location": {
+            "x": x,
+            "y": y,
+            "crs": grid.crs,
+            "row": row,
+            "column": col,
+            "cell_bounds_west_south_east_north": list(grid.cell_bounds(row, col)),
+            "cell_size_m": grid.cell_m,
+        },
+        "comparison": COMPARISON_TEXT[int(pair.comparison[row, col])],
+        "evidence": {"category": category, "reasons": reasons},
+        "observations": {
+            name: {"acquired_at": scenario.times[name].isoformat(), **_date(dates[name], row, col)}
+            for name in dates
+        },
+        "coverage": {
+            "total_cells": pair.total_cells,
+            "classified_cells": pair.known_cells,
+            "gate_failures": list(pair.gate_failures),
+        },
+        "gauge": {
+            "station": scenario.station_name,
+            "distance_m": round(distance_m(x, y, *scenario.station_xy), 1),
+            **{name: _stage(scenario.stages[name]) for name in dates},
+        },
+        "terrain": {
+            "height_m": height if terrain_known else None,
+            "height_reference": scenario.manifests["terrain"]["vertical_reference"],
+            "unavailable_reason": None
+            if terrain_known
+            else "terrain has no value here or covers less than 99 % of the area",
+        },
+        "building_overlap": overlap(
+            scenario.building,
+            grid,
+            pair.comparison,
+            pair.reference.sensitive | pair.event.sensitive,
+        ),
+        "map": ["".join(SYMBOL[int(code)] for code in line) for line in pair.comparison],
+        "provenance": {
+            "software_version": __version__,
+            "method_version": METHOD_VERSION,
+            "scenario_sha256": scenario.sha256,
+            "datasets": scenario.manifests,
+        },
+    }
+
+
+def render(result: dict) -> str:
+    """Plain ASCII text, so it displays in any console encoding."""
+    location, evidence, gauge = result["location"], result["evidence"], result["gauge"]
+    lines: list[str] = []
+
+    def paragraph(text: str, indent: str = ""):
+        lines.extend(textwrap.wrap(text, 78, initial_indent=indent, subsequent_indent=indent))
+
+    def field(label: str, text: str):
+        lines.extend(
+            textwrap.wrap(
+                text, 78, initial_indent=f"  {label:<18}", subsequent_indent=" " * 20
+            )
+        )
+
+    paragraph(result["notice"])
+    lines += ["", f"RESULT: {result['comparison']}", f"EVIDENCE: {evidence['category']}"]
+    for reason in evidence["reasons"]:
+        paragraph(reason, "  ")
+    lines.append("")
+    paragraph(result["meaning"])
+
+    lines += ["", "Location"]
+    field("Point", f"x={location['x']:g}, y={location['y']:g} ({location['crs']}, metres)")
+    field(
+        "Cell",
+        f"row {location['row'] + 1}, column {location['column'] + 1}; "
+        f"{location['cell_size_m']:g} m x {location['cell_size_m']:g} m",
+    )
+
+    lines += ["", "Satellite-style observations"]
+    for name, item in result["observations"].items():
+        detail = f"NDWI {item['ndwi']:.2f}" if item["ndwi"] is not None else item["unknown_reason"]
+        field(f"{name.capitalize()} date", f"{item['acquired_at']}: {item['class']} ({detail})")
+
+    lines += ["", f"Station ({gauge['station']}, {gauge['distance_m']:g} m away)"]
+    for name in result["observations"]:
+        item = gauge[name]
+        text = f"{item['date']}: {item['stage_cm_above_station_zero']:g} cm above station zero"
+        if item["water_level_m"] is not None:
+            text += f" = {item['water_level_m']} m {item['height_reference']}"
+        else:
+            text += f". {item['conversion_refused']}"
+        field(f"{name.capitalize()} date", text)
+    field("Meaning", f"{gauge['event']['meaning']} Applies at the station only.")
+
+    terrain, building = result["terrain"], result["building_overlap"]
+    lines += ["", "Ground"]
+    if terrain["height_m"] is None:
+        field("Height", f"unavailable: {terrain['unavailable_reason']}")
+    else:
+        field("Height", f"{terrain['height_m']:.2f} m {terrain['height_reference']}")
+
+    lines += ["", "Example building in this scenario (not specific to the point)"]
+    field("Footprint", f"{building['footprint_m2']:.1f} m2")
+    field(
+        "Overlap",
+        f"{building['newly_detected_candidate_overlap_m2']:.1f} m2 with newly detected water "
+        f"candidates, of which {building['of_which_threshold_sensitive_m2']:.1f} m2 limited "
+        "evidence",
+    )
+    field("Unknown", f"{building['unknown_overlap_m2']:.1f} m2 over cells without evidence")
+    field("Not covered", f"{building['outside_coverage_m2']:.1f} m2 outside the grid")
+    field("Meaning", "Shared area only. It does not show flooding inside or damage.")
+
+    lines += ["", "Map (north up, chosen cell in brackets)"]
+    for row, symbols in enumerate(result["map"]):
+        cells = [
+            f"[{s}]" if (row, col) == (location["row"], location["column"]) else f" {s} "
+            for col, s in enumerate(symbols)
+        ]
+        lines.append("  " + "".join(cells))
+    for code, symbol in SYMBOL.items():
+        lines.append(f"   {symbol}  {COMPARISON_TEXT[code]}")
+
+    coverage = result["coverage"]
+    known, total = coverage["classified_cells"], coverage["total_cells"]
+    lines += ["", "Coverage and source"]
+    field(
+        "Classified cells",
+        f"reference {known['reference']}/{total}, event {known['event']}/{total}, "
+        f"both {known['joint']}/{total}",
+    )
+    provenance = result["provenance"]
+    field("Scenario", result["scenario"])
+    field("Scenario SHA-256", provenance["scenario_sha256"])
+    field(
+        "Version", f"software {provenance['software_version']}, method {provenance['method_version']}"
+    )
+    lines.append("  Add --format json for full provenance of every dataset.")
+    return "\n".join(lines) + "\n"
