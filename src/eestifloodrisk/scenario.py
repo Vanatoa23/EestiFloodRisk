@@ -155,7 +155,8 @@ def _build(root, digest: str) -> Scenario:
             green_dn=_array(record, "green_dn", where, grid.shape, (int,)),
             nir_dn=_array(record, "nir_dn", where, grid.shape, (int,)),
             scl=_array(record, "scl", where, grid.shape, (int,)),
-            offset=_get(record, "offset", int, where),
+            green_offset=_get(record, "green_offset", int, where),
+            nir_offset=_get(record, "nir_offset", int, where),
             quantification=_get(record, "quantification", int, where),
         )
     if times["reference"] == times["event"]:

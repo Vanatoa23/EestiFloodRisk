@@ -151,7 +151,7 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("gauge.manifest.units", "m", "units"),
         ("terrain.manifest.vertical_reference", "unknown", "vertical reference"),
         ("gauge.zero_reference", "unknown", "zero reference"),
-        ("optical.event.offset", None, "offset"),
+        ("optical.event.nir_offset", None, "nir_offset"),
         ("optical.event.quantification", 0, "quantification"),
         ("optical.event.acquired_at", "2001-05-05T09:40:00", "UTC offset"),
         ("optical.event.green_dn", [[1, 2]], "4 rows"),

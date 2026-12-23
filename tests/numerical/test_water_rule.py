@@ -60,9 +60,9 @@ def test_undefined_index_is_unknown(green, nir):
     assert water == UNKNOWN
 
 
-def observation(green_dn, nir_dn, scl, offset=-1000):
+def observation(green_dn, nir_dn, scl, offsets=(-1000, -1000)):
     return Observation.from_digital_numbers(
-        np.array(green_dn), np.array(nir_dn), np.array(scl), offset, 10000
+        np.array(green_dn), np.array(nir_dn), np.array(scl), *offsets, 10000
     )
 
 
@@ -83,8 +83,11 @@ def test_usable_quality_classes_never_decide_the_water_class(scl):
 def test_offset_changes_the_result_and_is_applied():
     # DN 1200 and 1100: without the offset 100/2300; with it (200-100)/(200+100) = 1/3.
     assert observation([[1200]], [[1100]], [[4]]).index[0, 0] == pytest.approx(1 / 3, abs=1e-6)
-    without = observation([[1200]], [[1100]], [[4]], offset=0).index[0, 0]
+    without = observation([[1200]], [[1100]], [[4]], offsets=(0, 0)).index[0, 0]
     assert without == pytest.approx(100 / 2300, abs=1e-6)
+    # Separate offsets: green 1200 - 1000 = 200, NIR 1100 - 500 = 600.
+    mixed = observation([[1200]], [[1100]], [[4]], offsets=(-1000, -500)).index[0, 0]
+    assert mixed == pytest.approx(-0.5, abs=1e-6)
 
 
 @pytest.mark.parametrize(
@@ -92,6 +95,8 @@ def test_offset_changes_the_result_and_is_applied():
     [
         (0, 2000, "no data"),
         (4000, 0, "no data"),
+        (65535, 2000, "saturated"),
+        (4000, 65535, "saturated"),
         (900, 2000, "negative"),
         (1000, 1000, "undefined"),
     ],

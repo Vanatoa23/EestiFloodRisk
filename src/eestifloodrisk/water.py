@@ -29,6 +29,7 @@ SCL_MEANING = {
     11: "snow or ice",
 }
 SCL_USABLE = (4, 5, 6)
+DN_NODATA, DN_SATURATED = 0, 65535
 
 
 def ndwi(green: np.ndarray, nir: np.ndarray) -> np.ndarray:
@@ -77,14 +78,16 @@ class Observation:
 
     green: np.ndarray  # offset-corrected digital numbers, NaN where missing
     nir: np.ndarray
-    quantification: int
+    saturated: np.ndarray
     scl: np.ndarray
     index: np.ndarray
     water: np.ndarray
     sensitive: np.ndarray  # class differs at a sensitivity threshold
 
     @classmethod
-    def from_digital_numbers(cls, green_dn, nir_dn, scl, offset: int, quantification: int):
+    def from_digital_numbers(
+        cls, green_dn, nir_dn, scl, green_offset: int, nir_offset: int, quantification: int
+    ):
         if quantification <= 0:
             raise InputError("Reflectance quantification value must be positive.")
         if not green_dn.shape == nir_dn.shape == scl.shape:
@@ -95,15 +98,17 @@ class Observation:
         undefined = sorted(set(scl.ravel().tolist()) - set(SCL_MEANING))
         if undefined:
             raise InputError(f"Quality layer contains undefined classes: {undefined}.")
-        green = np.where(green_dn == 0, np.nan, green_dn + float(offset))
-        nir = np.where(nir_dn == 0, np.nan, nir_dn + float(offset))
+        special = (DN_NODATA, DN_SATURATED)
+        green = np.where(np.isin(green_dn, special), np.nan, green_dn + float(green_offset))
+        nir = np.where(np.isin(nir_dn, special), np.nan, nir_dn + float(nir_offset))
+        saturated = (green_dn == DN_SATURATED) | (nir_dn == DN_SATURATED)
         index = ndwi(green, nir)
         usable = np.isin(scl, SCL_USABLE)
         water = classify(index, usable)
         sensitive = np.zeros(water.shape, dtype=bool)
         for threshold in SENSITIVITY_THRESHOLDS:
             sensitive |= classify(index, usable, threshold) != water
-        return cls(green, nir, quantification, scl, index, water, sensitive)
+        return cls(green, nir, saturated, scl, index, water, sensitive)
 
     def unknown_reason(self, row: int, col: int) -> str | None:
         if self.water[row, col] != UNKNOWN:
@@ -111,6 +116,8 @@ class Observation:
         scl = int(self.scl[row, col])
         if scl not in SCL_USABLE:
             return f"quality layer marks this cell as {SCL_MEANING[scl]}"
+        if self.saturated[row, col]:
+            return "a spectral band is saturated here"
         green, nir = self.green[row, col], self.nir[row, col]
         if np.isnan(green) or np.isnan(nir):
             return "a spectral band has no data here"

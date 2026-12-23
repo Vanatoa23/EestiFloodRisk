@@ -49,7 +49,7 @@ Map (north up, chosen cell in brackets)
 Coverage and source
   Classified cells  reference 14/16, event 14/16, both 12/16
   Scenario          Synthetic scenario v1: small river, two invented dates
-  Scenario SHA-256  2b87bcf9ebdb1e9009795b0dbbb52473757680a03fb2823d68788ff4a2
-                    4a3b85
+  Scenario SHA-256  eebaa0beeb01cad989cf7890bb18f88ab0fffbab4d80087936efb12a8d
+                    74db82
   Version           software 0.1.0, method 1.0
   Add --format json for full provenance of every dataset.

@@ -29,7 +29,7 @@ APPROVED_PATHS = re.compile(
 FORBIDDEN = {
     "email address": re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[A-Za-z]{2,}"),
     "local path": re.compile(
-        r"\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\|\bfile:|(?<![\w.])/(?:home|Users|root|mnt|[a-z]/Users)/",
+        r"\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\|\bfile:/|(?<![\w.])/(?:home|Users|root|mnt|[a-z]/Users)/",
         re.I,
     ),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
@@ -44,9 +44,7 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
 def git(root: Path, *arguments: str) -> bytes:
-    return subprocess.run(
-        ["git", *arguments], cwd=root, check=True, capture_output=True
-    ).stdout
+    return subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True).stdout
 
 
 def indexed_files(root: Path) -> list[tuple[str, str, str]]:

@@ -55,7 +55,8 @@
     },
     "reference": {
       "acquired_at": "2001-04-10T09:40:00+00:00",
-      "offset": -1000,
+      "green_offset": -1000,
+      "nir_offset": -1000,
       "quantification": 10000,
       "green_dn": [
         [4000, 2000, 2000, 2000],
@@ -78,7 +79,8 @@
     },
     "event": {
       "acquired_at": "2001-05-05T09:40:00+00:00",
-      "offset": -1000,
+      "green_offset": -1000,
+      "nir_offset": -1000,
       "quantification": 10000,
       "green_dn": [
         [4000, 2000, 2000, 2000],
