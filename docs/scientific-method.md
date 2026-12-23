@@ -1,0 +1,150 @@
+# Scientific method
+
+Contract version 1.0. The key words are deliberate: "water" below means "classified as
+water by this rule", not "confirmed water".
+
+## Coordinates, heights and time
+
+| Quantity | Convention |
+|---|---|
+| Geographic input | WGS 84, always longitude then latitude, decimal degrees |
+| Projected coordinates | EPSG:3301, easting then northing, metres |
+| Terrain height | EH2000, metres, only when the source states it |
+| Gauge stage | Centimetres above that station's own zero |
+| Time | ISO 8601 with an explicit offset; the source's own time zone is retained |
+| Grid | 10 m cells, row 0 is the northernmost row |
+
+A cell owns its west and north edges. A point on the east or south outer edge of the
+grid is outside it.
+
+For Estonia, valid eastings and northings do not overlap, nor do valid longitudes and
+latitudes, so swapped coordinates are detected by range checks and rejected.
+
+The synthetic fixture uses its own engineering coordinate system, `LOCAL-SYNTHETIC`, so
+its output cannot be placed on a map of Estonia by mistake.
+
+## Reflectance
+
+Sentinel-2 L2A digital numbers become surface reflectance with values read from the
+product's own metadata:
+
+```text
+reflectance = (DN + offset) / quantification
+```
+
+The offset is −1000 for products of processing baseline 04.00 and later, and 0 before.
+It is never guessed: a product whose metadata lacks the offset or the quantification
+value is rejected. DN 0 is nodata. Negative reflectance is treated as invalid, because
+it makes the index below meaningless. Reflectance above 1 is physically possible and is
+kept.
+
+## Water rule B0
+
+```text
+NDWI = (green - NIR) / (green + NIR)      green = B03, NIR = B08, both 10 m
+water      if NDWI > 0
+non-water  if NDWI <= 0
+unknown    if either band is missing, non-finite or negative,
+           if green + NIR = 0, or if the quality class is not usable
+```
+
+The threshold 0 is a pre-registered engineering baseline. **Its accuracy in Estonia is
+not established.**
+
+Quality comes from the L2A scene classification (SCL, 20 m, each value applied to the
+10 m cells it covers):
+
+| SCL | Meaning | Use |
+|---|---|---|
+| 4, 5, 6 | Vegetation, not vegetated, water | Usable |
+| 0, 1 | No data, saturated or defective | Unknown |
+| 2, 3 | Dark or cast shadow, cloud shadow | Unknown |
+| 7 | Unclassified | Unknown |
+| 8, 9, 10 | Cloud, thin cirrus | Unknown |
+| 11 | Snow or ice | Unknown |
+| other | Not defined | Input rejected |
+
+This is conservative. Dark water is sometimes labelled 2 or 7, so the rule may discard
+real water. SCL class 6 is used only as "usable"; it never decides the water class.
+
+Classification happens on the satellite's native UTM grid. Only the resulting classes
+are resampled to the analysis grid, by nearest neighbour. Finer terrain data does not
+improve the 10 m resolving power of the optical observation.
+
+## Comparison of two dates
+
+| Reference | Event | Result |
+|---|---|---|
+| Water | Water | Water detected on both dates |
+| Non-water | Water | Newly detected water candidate |
+| Water | Non-water | Water no longer detected |
+| Non-water | Non-water | No water detected on either date |
+| Unknown | Any | Insufficient comparison evidence |
+| Any | Unknown | Insufficient comparison evidence |
+
+"Candidate" is kept until independent evidence supports a stronger word.
+
+## Eligibility gates
+
+Coverage is counted in cells of the declared analysis area.
+
+| Gate | Requirement |
+|---|---|
+| Each optical date | At least 80 % of cells classified (not unknown) |
+| Both dates together | At least 70 % of cells classified on both dates |
+| Terrain | At least 99 % of cells have a valid height |
+
+These are engineering rules and say nothing about accuracy. If an optical gate fails,
+the comparison is withheld everywhere in that scene pair, including at cells that look
+valid. If the terrain gate fails, terrain is reported as unavailable.
+
+## Evidence categories
+
+| Category | Condition |
+|---|---|
+| Insufficient evidence | An optical gate fails, or either date is unknown at the cell |
+| Limited evidence | Both dates are classified, but the class on at least one date changes when the threshold is −0.10 or +0.10 instead of 0 |
+| Usable observation | Both dates are classified, and neither class changes at −0.10 or +0.10 |
+
+"Usable" means the observation can be read. It is not a probability or an accuracy
+statement, and no percentage confidence is given.
+
+## Gauge
+
+The station value is shown with its date, meaning and distance from the location. It is
+not interpolated across the city. Stage is converted to an absolute height only when the
+station zero **and** its validity for that date are verified:
+
+```text
+height (m, EH2000) = station zero (m, EH2000) + stage (cm) / 100
+```
+
+Otherwise the conversion is refused. Gauge height is never subtracted from terrain
+height to obtain a water depth.
+
+### Open issue: Tartu station zero
+
+- The station page gives a station zero of 29.77 m EH2000.
+- For February 2025, a stage of 243 cm was reported together with 32.19 m. With the zero
+  above, 243 cm is 32.20 m.
+- A public-broadcaster report from the same week quotes the agency's critical level as
+  254 cm, or 32.31 m EH2000, which does match a zero of 29.77 m.
+
+Rounding could explain the 1 cm difference, but this has not been confirmed. The
+agency's own page for the 243 cm report could not be opened on 23 December 2026, so that
+pair of values has not been re-checked at the source. **Status: unresolved.** Real Tartu stages stay
+gauge-relative until the station's datum history is confirmed.
+
+## Building overlap
+
+Overlap is the area shared by a building polygon and candidate cells. Touching an edge
+gives zero area and is not overlap. Overlap with unknown cells is reported separately.
+Overlap does not show that a building was flooded, entered by water, occupied, equipped
+or damaged.
+
+## Wording the project does not use
+
+- "flood risk", "flood probability" or "return period" for an observed-water result
+- "flooded building" for a geometric overlap
+- "dry" or "safe" for a non-water or unknown cell
+- any accuracy figure without a holdout evaluation that supports it

@@ -1,0 +1,62 @@
+# Data sources and permissions
+
+Checked on 23 December 2026 against the providers' pages. **No external dataset has been
+downloaded, processed or redistributed by this project yet.** Everything currently
+runnable uses invented numbers.
+
+## Inventory
+
+| Layer | Source | Known | Still to verify |
+|---|---|---|---|
+| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Definition of the daily value, quality flags, ice remarks, datum history |
+| Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
+| Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates | Bounded extract method, class definitions, building footprint semantics |
+| Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
+| Radar imagery | Copernicus Sentinel-1 | Later, independent method | Entire processing chain |
+| Hazard maps | Official Estonian flood-hazard maps | External comparison only | Scenario, vintage, reuse terms |
+
+National files, such as the full 5 m terrain model, are out of scope. Only small
+extracts will be requested.
+
+## Permission decisions
+
+Three questions are decided separately for each dataset.
+
+| Dataset | Use locally | Redistribute source data | Publish derived output | Basis |
+|---|---|---|---|---|
+| Topographic database | Yes | Yes, with attribution and licence link | Yes, with attribution | [Open data licence, 1 January 2025](https://geoportaal.maaruum.ee/opendata-licence) |
+| Elevation data | Yes | Unresolved | Unresolved | The elevation page points to an open data licence, but the licence text defines its object as the topographic database while also giving elevation attribution examples. Scope to be confirmed. |
+| Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
+| River stage | Yes | Unresolved | Unresolved | The agency [announces free open data](https://www.ilmateenistus.ee/2024/02/keskkonnaagentuuri-meteoroloogilised-ja-hudroloogilised-avaandmed-on-kattesaadavad-keskkonnaportaalist/) without usage restrictions; the licence attached to the station series has not been located |
+| Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
+
+"Unresolved" means the data stays out of this repository. This table is a working
+reading of the terms, not legal advice.
+
+Required notices:
+
+- Land and Spatial Development Board data: licensor, dataset title and data or extraction
+  date, plus the licence link when data is redistributed.
+- Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
+  Sentinel data [year]" for derived output.
+
+The licence of this repository's own code and fixtures is the owner's decision and has
+not been made. External data is never covered by it.
+
+## Manifest
+
+Every dataset needs a complete manifest before processing. A missing field stops the
+pipeline.
+
+| Group | Fields |
+|---|---|
+| Identity | provider, title, edition, source URL |
+| Time | retrieval time, observation time, valid range |
+| Space | bounds, native resolution, CRS, vertical reference, transformation |
+| Values | units, quality flags, missing-value convention |
+| Permission | licence URL, attribution, the three decisions above |
+| Processing | retrieval method, processing steps, software versions |
+| Status | known limitations, verification status |
+
+A field that does not apply is recorded as "not applicable" with a reason, not omitted.
+Integrity digests of external source files are kept privately with the raw data.
