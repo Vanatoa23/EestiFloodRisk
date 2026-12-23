@@ -36,10 +36,10 @@ Example building in this scenario (not specific to the point)
                     damage.
 
 Map (north up, chosen cell in brackets)
-   W  ?  .  ? 
-   W [N] N  . 
-   W  N  N  . 
-   W  ?  L  ? 
+   W  ?  .  ?
+   W [N] N  .
+   W  N  N  .
+   W  ?  L  ?
    W  water detected on both dates
    N  newly detected water candidate
    L  water no longer detected
@@ -49,7 +49,7 @@ Map (north up, chosen cell in brackets)
 Coverage and source
   Classified cells  reference 14/16, event 14/16, both 12/16
   Scenario          Synthetic scenario v1: small river, two invented dates
-  Scenario SHA-256  e7d55bbaae898fd02cdf4e73504f5f0eb6f12d554df673474c9409f27e
-                    7c0082
+  Scenario SHA-256  131fe0f1a703d59c357bfadbfb3ea7ad35ecf50882b88d9276fa12ada0
+                    9b2807
   Version           software 0.1.0, method 1.0
   Add --format json for full provenance of every dataset.

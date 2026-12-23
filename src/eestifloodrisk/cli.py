@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--format", choices=("text", "json"), default="text")
     demo.add_argument("--scenario", type=Path, help="another synthetic scenario file")
     options = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # show what a console cannot display as an escape
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         result = build(load(options.scenario), options.x, options.y)
     except InputError as error:

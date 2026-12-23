@@ -69,6 +69,11 @@ def build(scenario: Scenario, x: float, y: float) -> dict:
     category, reasons = pair.evidence_at(row, col)
     height = float(scenario.terrain[row, col])
     terrain_known = scenario.terrain_qualifies and math.isfinite(height)
+    terrain_reason = None
+    if not scenario.terrain_qualifies:
+        terrain_reason = "heights cover less than 99 % of the area"
+    elif not terrain_known:
+        terrain_reason = "there is no height for this cell"
     dates = {"reference": pair.reference, "event": pair.event}
     return {
         "notice": NOTICE,
@@ -102,9 +107,7 @@ def build(scenario: Scenario, x: float, y: float) -> dict:
         "terrain": {
             "height_m": height if terrain_known else None,
             "height_reference": scenario.manifests["terrain"]["vertical_reference"],
-            "unavailable_reason": None
-            if terrain_known
-            else "terrain has no value here or covers less than 99 % of the area",
+            "unavailable_reason": terrain_reason,
         },
         "building_overlap": overlap(
             scenario.building,
@@ -204,7 +207,7 @@ def render(result: dict) -> str:
             f"[{s}]" if (row, col) == (location["row"], location["column"]) else f" {s} "
             for col, s in enumerate(symbols)
         ]
-        lines.append("  " + "".join(cells))
+        lines.append(("  " + "".join(cells)).rstrip())
     for code, symbol in SYMBOL.items():
         lines.append(f"   {symbol}  {COMPARISON_TEXT[code]}")
 

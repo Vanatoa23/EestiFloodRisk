@@ -1,5 +1,6 @@
 """Water rule B0, date comparison and eligibility gates (docs/scientific-method.md)."""
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -97,10 +98,16 @@ class Observation:
         nodata_dn: int,
         saturated_dn: int,
     ):
-        if quantification <= 0:
+        if not 0 < quantification < math.inf:
             raise InputError("Reflectance quantification value must be positive.")
         if not green_dn.shape == nir_dn.shape == scl.shape == band_flagged.shape:
             raise InputError("Bands and quality layer have different shapes.")
+        if not (0 <= nodata_dn <= 65535 and 0 <= saturated_dn <= 65535):
+            raise InputError("Nodata and saturation codes must be within 0 to 65535.")
+        if nodata_dn == saturated_dn:
+            raise InputError("Nodata and saturation codes must differ.")
+        if max(abs(green_offset), abs(nir_offset)) > 65535:
+            raise InputError("Reflectance offsets must be within -65535 to 65535.")
         for name, band in (("green", green_dn), ("near-infrared", nir_dn)):
             if band.min() < 0 or band.max() > 65535:
                 raise InputError(f"The {name} band has digital numbers outside 0 to 65535.")

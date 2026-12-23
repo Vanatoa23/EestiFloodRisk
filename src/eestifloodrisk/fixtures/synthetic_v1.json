@@ -21,7 +21,7 @@
       "retrieved_at": {
         "not_applicable": "not retrieved from anywhere"
       },
-      "observed_at": "Two invented dates, 2001-04-10 and 2001-05-05",
+      "observed_at": "2001-04-10T09:40:00+00:00 and 2001-05-05T09:40:00+00:00",
       "valid_range": "only within this scenario",
       "bounds": "x 0 to 40, y 0 to 40",
       "native_resolution": "10 m",
@@ -134,7 +134,7 @@
       "retrieved_at": {
         "not_applicable": "not retrieved from anywhere"
       },
-      "observed_at": "Two invented dates, 2001-04-10 and 2001-05-05",
+      "observed_at": "2001-04-10 and 2001-05-05",
       "valid_range": "only within this scenario",
       "bounds": "x 0 to 40, y 0 to 40",
       "native_resolution": "one station",

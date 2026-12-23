@@ -23,6 +23,8 @@ SYNTHETIC_CRS = "LOCAL-SYNTHETIC"
 SYNTHETIC_HEIGHT = "LOCAL-SYNTHETIC-HEIGHT"
 CELL_M = 10
 MIN_TERRAIN_COVERAGE_PCT = 99
+MIN_HEIGHT_M, MAX_HEIGHT_M = -500, 9000
+MIN_STAGE_CM, MAX_STAGE_CM = -500, 5000
 MAX_NUMBER = 1e9  # far beyond any valid coordinate, height or digital number
 UNITS = {"optical": "DN", "gauge": "cm", "terrain": "m", "building": "m"}
 
@@ -108,13 +110,36 @@ def _stage(gauge, name: str, observed: datetime) -> Stage:
     )
 
 
+def _check_text(value) -> None:
+    """Refuse control characters and broken Unicode, which could corrupt the report."""
+    if isinstance(value, str):
+        if not value.isprintable():
+            raise InputError("Scenario contains text with unprintable characters.")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _check_text(key)
+            _check_text(item)
+    elif isinstance(value, list):
+        for item in value:
+            _check_text(item)
+
+
+def _check_range(value, low: float, high: float, what: str) -> None:
+    if not low <= value <= high:
+        raise InputError(f"{what} must be between {low} and {high}.")
+
+
 def _observation(record, where: str, shape) -> Observation:
     baseline = _get(record, "processing_baseline", str, where)
     if not re.fullmatch(r"\d\d\.\d\d", baseline):
         raise InputError(f"'{where}.processing_baseline' must look like 04.00.")
-    offsets = {name: _get(record, name, int, where) for name in ("green_offset", "nir_offset")}
-    if baseline < "04.00" and any(offsets.values()):
-        raise InputError(f"'{where}' has an offset, but baselines before 04.00 have none.")
+    names = ("green_offset", "nir_offset")
+    if baseline < "04.00":  # the offset fields did not exist yet
+        if any(record.get(name, 0) != 0 for name in names):
+            raise InputError(f"'{where}' has an offset, but baselines before 04.00 have none.")
+        offsets = dict.fromkeys(names, 0)
+    else:
+        offsets = {name: _get(record, name, int, where) for name in names}
     return Observation.from_digital_numbers(
         green_dn=_array(record, "green_dn", where, shape, (int,)),
         nir_dn=_array(record, "nir_dn", where, shape, (int,)),
@@ -151,6 +176,7 @@ def load(path: Path | None = None) -> Scenario:
         raise
     except (ValueError, RecursionError) as error:
         raise InputError("Scenario file is not valid JSON.") from error
+    _check_text(root)
     return _build(root, hashlib.sha256(raw).hexdigest())
 
 
@@ -160,8 +186,9 @@ def _build(root, digest: str) -> Scenario:
     number = (int, float)
     grid = Grid(
         crs=_get(spec, "crs", str, "grid"),
-        xmin=float(_get(spec, "xmin", number, "grid")),
-        ymax=float(_get(spec, "ymax", number, "grid")),
+        # Whole metres keep every cell edge exact.
+        xmin=_get(spec, "xmin", int, "grid"),
+        ymax=_get(spec, "ymax", int, "grid"),
         cell_m=float(_get(spec, "cell_m", number, "grid")),
         rows=_get(spec, "rows", int, "grid"),
         cols=_get(spec, "cols", int, "grid"),
@@ -179,6 +206,11 @@ def _build(root, digest: str) -> Scenario:
     for name in ("optical", "terrain"):
         if manifests[name]["native_resolution"] != f"{CELL_M} m":
             raise InputError(f"Dataset '{name}' does not have the {CELL_M} m grid resolution.")
+        bounds = f"x {grid.xmin} to {grid.xmax:.0f}, y {grid.ymin:.0f} to {grid.ymax}"
+        if manifests[name]["bounds"] != bounds:
+            raise InputError(f"Manifest bounds of '{name}' do not match the grid ({bounds}).")
+    if manifests["terrain"]["missing_value"] != "null":
+        raise InputError("Terrain must mark missing values as null, and its manifest must say so.")
     for name in ("terrain", "gauge"):
         if manifests[name]["vertical_reference"] != SYNTHETIC_HEIGHT:
             raise InputError(f"The {name} vertical reference is not the synthetic height system.")
@@ -194,10 +226,22 @@ def _build(root, digest: str) -> Scenario:
             raise InputError(f"'{where}.nodata_dn' does not match the manifest missing value.")
 
     terrain = _array(data["terrain"], "height_m", "terrain", grid.shape, (int, float, type(None)))
+    for height in terrain[np.isfinite(terrain)]:
+        _check_range(height, MIN_HEIGHT_M, MAX_HEIGHT_M, "Terrain heights in metres")
     gauge = data["gauge"]
     stages = {name: _stage(gauge, name, times[name]) for name in times}
     if stages["reference"].day == stages["event"].day:
         raise InputError("Reference and event observations must be on different days.")
+    declared_times = {
+        "optical": " and ".join(times[name].isoformat() for name in ("reference", "event")),
+        "gauge": " and ".join(stages[name].day.isoformat() for name in ("reference", "event")),
+    }
+    for name, declared in declared_times.items():
+        if manifests[name]["observed_at"] != declared:
+            raise InputError(f"Manifest observation times of '{name}' do not match its data.")
+    for stage in stages.values():
+        _check_range(stage.stage_cm, MIN_STAGE_CM, MAX_STAGE_CM, "Station stage in centimetres")
+        _check_range(stage.zero_m, MIN_HEIGHT_M, MAX_HEIGHT_M, "Station zero in metres")
     if stages["event"].zero_reference != SYNTHETIC_HEIGHT:
         raise InputError("Station zero reference is not the synthetic height system.")
     return Scenario(

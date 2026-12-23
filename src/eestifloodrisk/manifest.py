@@ -27,11 +27,20 @@ REQUIRED = (
     "limitations",
     "verification_status",
 )
+MAY_NOT_APPLY = (
+    "source_url",
+    "retrieved_at",
+    "vertical_reference",
+    "transformation",
+    "licence_url",
+    "retrieval_method",
+    "software_versions",
+)
 PERMISSIONS = ("use_locally", "redistribute_source", "publish_derived")
 
 
-def _filled(value) -> bool:
-    if isinstance(value, dict):
+def _filled(field: str, value) -> bool:
+    if isinstance(value, dict) and field in MAY_NOT_APPLY:
         reason = value.get("not_applicable")
         return set(value) == {"not_applicable"} and isinstance(reason, str) and bool(reason.strip())
     return isinstance(value, str) and bool(value.strip())
@@ -44,7 +53,7 @@ def check_manifest(name: str, manifest, crs: str, units: str) -> None:
         raise InputError(
             f"Dataset '{name}' is not marked synthetic. This version cannot process real data."
         )
-    missing = [field for field in REQUIRED if not _filled(manifest.get(field))]
+    missing = [field for field in REQUIRED if not _filled(field, manifest.get(field))]
     permissions = manifest.get("permissions")
     if not isinstance(permissions, dict):
         permissions = {}

@@ -134,6 +134,8 @@ def test_missing_terrain_is_reported_not_filled(changed):
 def test_terrain_gate_at_its_boundary(tmp_path, valid, available):
     scenario = copy.deepcopy(FIXTURE)
     scenario["grid"].update(rows=10, cols=10, ymax=100)
+    for name in ("optical", "terrain"):
+        scenario[name]["manifest"]["bounds"] = "x 0 to 100, y 0 to 100"
     for date in ("reference", "event"):
         for key, value in {"green_dn": 2000, "nir_dn": 4000, "scl": 4, "band_flagged": 0}.items():
             scenario["optical"][date][key] = [[value] * 10 for _ in range(10)]
@@ -154,6 +156,25 @@ def test_declared_nodata_value_is_honoured(tmp_path):
     file.write_text(json.dumps(scenario), encoding="utf-8")
     result = result_at(25, 15, "--scenario", file)  # event green is 3100 here
     assert result["observations"]["event"]["class"] == "unknown"
+
+
+def test_older_baseline_needs_no_offset_fields(tmp_path):
+    scenario = copy.deepcopy(FIXTURE)
+    event = scenario["optical"]["event"]
+    event["processing_baseline"] = "03.01"
+    del event["green_offset"], event["nir_offset"]
+    file = tmp_path / "scenario.json"
+    file.write_text(json.dumps(scenario), encoding="utf-8")
+    result = result_at(15, 25, "--scenario", file)
+    # Without an offset the event cell is (4000 - 2000) / (4000 + 2000).
+    assert result["observations"]["event"]["ndwi"] == 0.333333
+
+
+def test_non_latin_title_never_breaks_the_console(changed, monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    done = changed("title", "Üleujutus łódź 水")
+    assert done.returncode == 0
+    assert "\\u6c34" in done.stdout
 
 
 def test_decimal_quantification_is_accepted(changed):
@@ -192,6 +213,21 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("grid.cell_m", 8, "must be 10 m"),
         ("terrain.manifest.native_resolution", "5 m", "resolution"),
         ("grid.xmin", 10**309, "plausible size"),
+        ("grid.xmin", 0.1, "wrong type"),
+        ("grid.xmin", 10, "bounds"),
+        ("title", "broken \ud800", "unprintable"),
+        ("title", "colour \x1b[31m", "unprintable"),
+        ("optical.manifest.provider", {"not_applicable": "not supplied"}, "provider"),
+        ("optical.manifest.identifiers", {"not_applicable": "not supplied"}, "identifiers"),
+        ("optical.manifest.observed_at", "2001-04-10", "observation times"),
+        ("gauge.manifest.observed_at", "2001-04-10", "observation times"),
+        ("optical.event.saturated_dn", 65536, "within 0 to 65535"),
+        ("optical.event.saturated_dn", 0, "must differ"),
+        ("optical.event.green_offset", -(10**6), "offsets"),
+        ("terrain.manifest.missing_value", "-9999", "null"),
+        ("terrain.height_m", [[30, 30, 30, -9999]] * 4, "Terrain heights"),
+        ("gauge.event.stage_cm", -999, "Station stage"),
+        ("gauge.zero_m", -9999, "Station zero"),
         ("gauge.x", 1e300, "plausible size"),
         ("terrain.height_m", [[1e300] * 4] * 4, "implausible size"),
         ("building.polygon", [[0, 0], [10**400, 0], [0, 10]], "plausible size"),
@@ -238,6 +274,12 @@ def test_overflowing_decimal_in_a_layer_is_rejected(tmp_path):
     assert "1e309" in text
     (tmp_path / "big.json").write_text(text, encoding="utf-8")
     assert "implausible size" in run("--scenario", tmp_path / "big.json").stderr
+
+
+def test_contact_at_a_decimal_vertex_stays_zero(changed):
+    polygon = [[9.9, 20], [10, 20], [10, 30], [9.9, 30]]  # touches the candidate cell at x = 10
+    result = json.loads(changed("building.polygon", polygon, "--format", "json").stdout)
+    assert result["building_overlap"]["newly_detected_candidate_overlap_m2"] == 0
 
 
 def test_location_and_file_problems_are_explained(tmp_path):
