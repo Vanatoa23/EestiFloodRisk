@@ -1,11 +1,16 @@
 """Repository hygiene gate: private data, unexpected files and broken document links.
 
+Everything is read from the Git index, never from the working directory, so in a clean
+checkout the result describes exactly the checked-out commit.
+
 Every public file must match an approved path below. Patterns cannot recognise private
-prose, so a reviewer still reads the content of approved files.
+prose, so a reviewer still reads the content of approved files. Only inline Markdown links
+to files are resolved; reference-style links and section anchors are not checked.
 
 Uses only the standard library so it can run before anything is installed.
 """
 
+import posixpath
 import re
 import subprocess
 import sys
@@ -19,8 +24,11 @@ APPROVED_PATHS = re.compile(
     r"|tools/check_repo\.py|\.github/workflows/ci\.yml"
 )
 FORBIDDEN = {
-    "email address": re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}"),
-    "local user path": re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/(?:home|Users|c/Users)/\w", re.I),
+    "email address": re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}\.[A-Za-z]{2,}"),
+    "local path": re.compile(
+        r"\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\|\bfile:|(?<![\w.])/(?:home|Users|root|mnt|[a-z]/Users)/",
+        re.I,
+    ),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "access token": re.compile(
         r"gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}"
@@ -32,25 +40,42 @@ FORBIDDEN = {
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
-def tracked_files(root: Path) -> list[tuple[str, str]]:
-    """Return (mode, name) of every entry in the Git index."""
-    output = subprocess.run(
-        ["git", "ls-files", "--stage", "-z"], cwd=root, check=True, capture_output=True
-    ).stdout.decode("utf-8")
-    entries = (entry.split("\t", 1) for entry in output.split("\0") if entry)
-    return [(details.split(" ")[0], name) for details, name in entries]
+def git(root: Path, *arguments: str) -> bytes:
+    return subprocess.run(
+        ["git", *arguments], cwd=root, check=True, capture_output=True
+    ).stdout
 
 
-def check_file(root: Path, mode: str, name: str) -> list[str]:
+def indexed_files(root: Path) -> list[tuple[str, str, str]]:
+    """Return (mode, object id, name) of every entry in the Git index."""
+    entries = git(root, "ls-files", "--stage", "-z").decode("utf-8").split("\0")
+    result = []
+    for entry in filter(None, entries):
+        details, name = entry.split("\t", 1)
+        mode, object_id, _stage = details.split(" ")
+        result.append((mode, object_id, name))
+    return result
+
+
+def link_problem(target: str, source: str, names: set[str]) -> str | None:
+    if re.match(r"https?://", target) or target.startswith("#"):
+        return None
+    if ":" in target or target.startswith(("/", "\\")):
+        return "link is neither a web address nor a relative path"
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), target.split("#")[0]))
+    if path in names or any(name.startswith(path + "/") for name in names):
+        return None
+    return "broken link"
+
+
+def check_file(mode: str, name: str, data: bytes, names: set[str]) -> list[str]:
     if mode not in REGULAR_FILE_MODES:
         return [f"{name}: links and submodules are not allowed"]
     problems = []
     if not APPROVED_PATHS.fullmatch(name):
         problems.append(f"{name}: path is not on the approved list")
-    path = root / name
-    data = path.read_bytes()
     if len(data) > MAX_BYTES:
-        problems.append(f"{name}: {len(data)} bytes is over the {MAX_BYTES} byte limit")
+        return [*problems, f"{name}: {len(data)} bytes is over the {MAX_BYTES} byte limit"]
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -59,22 +84,25 @@ def check_file(root: Path, mode: str, name: str) -> list[str]:
         for label, pattern in FORBIDDEN.items():
             if pattern.search(line):
                 problems.append(f"{name}:{number}: looks like a {label}")
-        if path.suffix.lower() == ".md":
+        if name.endswith(".md"):
             for target in LINK.findall(line):
-                if "://" in target or target.startswith("#"):
-                    continue
-                if not (path.parent / target.split("#")[0]).exists():
-                    problems.append(f"{name}:{number}: broken link")
+                problem = link_problem(target, name, names)
+                if problem:
+                    problems.append(f"{name}:{number}: {problem}")
     return problems
 
 
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
-    files = tracked_files(root)
+    files = indexed_files(root)
     if not files:
         print("No tracked files found; refusing to report success.")
         return 1
-    problems = [problem for file in files for problem in check_file(root, *file)]
+    names = {name for _, _, name in files}
+    problems = []
+    for mode, object_id, name in files:
+        data = git(root, "cat-file", "blob", object_id) if mode in REGULAR_FILE_MODES else b""
+        problems += check_file(mode, name, data, names)
     print("\n".join(problems) if problems else f"Checked {len(files)} files: no problems.")
     return 1 if problems else 0
 

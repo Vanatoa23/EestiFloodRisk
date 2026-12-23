@@ -29,16 +29,18 @@ Sentinel-2 L2A digital numbers become surface reflectance with values read from 
 product's own metadata:
 
 ```text
-reflectance = (DN + offset) / quantification
+reflectance = (DN + offset of that band) / quantification
 ```
 
 | Processing baseline | Offset |
 |---|---|
-| 04.00 or later | Read from the product (−1000 at the time of writing). Missing: rejected |
+| 04.00 or later | Read from the product separately for each band (typically −1000). Missing: rejected |
 | Before 04.00 | 0. The offset field did not exist then |
 | Not stated | Rejected |
 
-A missing quantification value is always rejected. DN 0 is nodata.
+The quantification value must be present, finite and positive, otherwise the product is
+rejected. Before conversion, DN 0 (nodata) and DN 65535 (saturated) become unknown. This
+check is separate from the quality classes below, which are coarser.
 
 Negative reflectance is a legitimate product value over very dark surfaces, but it can
 push the index outside −1 to 1. Rule B0 therefore treats it as unknown. This is a choice,
@@ -138,14 +140,13 @@ height to obtain a water depth.
 ### Open issue: Tartu station zero
 
 - The station page gives a station zero of 29.77 m EH2000.
-- For February 2025, a stage of 243 cm was reported together with 32.19 m. With the zero
-  above, 243 cm is 32.20 m.
-- A public-broadcaster report from the same week quotes the agency's critical level as
-  254 cm, or 32.31 m EH2000, which does match a zero of 29.77 m.
+- The [agency's report of 17 February 2025](https://keskkonnaagentuur.ee/uudised/emajoe-veetase-tartu-linnas-viimase-13-aasta-korgeim)
+  gives 243 cm together with 32.19 m. With the zero above, 243 cm is 32.20 m.
+- A [public-broadcaster report](https://www.err.ee/1609608911/keskkonnaagentuur-andis-tartule-esimese-astme-uleujutusohu-hoiatuse)
+  from the same week quotes the agency's critical level as 254 cm, or 32.31 m EH2000,
+  which does match a zero of 29.77 m.
 
-Rounding could explain the 1 cm difference, but this has not been confirmed. The
-agency's own page for the 243 cm report could not be opened on 23 December 2026, so that
-pair of values has not been re-checked at the source. **Status: unresolved.** Real Tartu stages stay
+Rounding could explain the 1 cm difference, but this has not been confirmed. **Status: unresolved.** Real Tartu stages stay
 gauge-relative until the station's datum history is confirmed.
 
 ## Building overlap

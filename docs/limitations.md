@@ -6,7 +6,8 @@
 - The accuracy of the water rule in Estonia is unknown.
 - No qualifying Sentinel-2 pair for Tartu has been confirmed.
 - The Tartu station zero has an unresolved 1 cm inconsistency.
-- Redistribution terms for elevation and river-stage data are unresolved.
+- Redistribution terms for elevation data and the source of ice observations are
+  unresolved. Without ice observations no real pair can qualify.
 
 ## Of the method, even with real data
 

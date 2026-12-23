@@ -34,6 +34,7 @@ tolerance is 1e-6 absolute; classes and masks must match exactly.
 | Swapped easting/northing and longitude/latitude rejected | EF-020 |
 | Coverage exactly at, just below and just above 80 %, 70 % and 99 % | EF-010 |
 | Quality mask takes precedence over a valid index | EF-010 |
+| Saturated band with an otherwise usable quality class is unknown | EF-010 |
 | Nodata preserved through resampling | EF-030 |
 | Pair selection on invented catalogues: ties, missing ice evidence, duplicate editions, no qualifying pair | EF-030 |
 
@@ -55,10 +56,10 @@ A round trip alone does not prove that the right CRS or axis order was used.
 
 ### What counts as the stage
 
-- The daily-step water level published in the Environment Agency's historical series for
-  the station. The same published statistic is used for every date; hourly and
-  overpass-time values are not mixed in. EF-020 must confirm from the source what the
-  statistic is (for example a daily mean). Until then no pair may be selected.
+- The daily mean water level (cm above the station zero) in the Environment Agency's
+  [historical level and flow data](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik).
+  Hourly, minimum, maximum and overpass-time values are not mixed in. EF-020 must confirm
+  the field and its definition in the downloaded file. Until then no pair may be selected.
 - An acquisition belongs to the calendar day of its sensing start in Estonian local time
   (Europe/Tallinn), unless EF-020 finds that the series uses another documented day
   boundary. In that case that boundary is used for every date.
@@ -70,13 +71,15 @@ A round trip alone does not prove that the right CRS or axis order was used.
 An acquisition from 1 March to 30 June in 2023 or 2024 is eligible if all of these hold:
 
 1. At least 80 % of the analysis cells are classified.
-2. At most 1 % of the analysis cells are SCL class 11 (snow or ice), counted over all
-   cells, and none of them lies in the mapped river.
+2. Snow and ice (SCL class 11) cover at most 1 % of the square and none of the river.
+   This is counted on the native 20 m SCL pixels whose centres lie in the square. A pixel
+   belongs to the river if its centre lies inside a watercourse polygon of the
+   topographic database. One edition of that database, recorded by its extraction date, is
+   used for every acquisition.
 3. A stage as defined above exists for its day.
-4. There is **positive evidence of no ice** on the reach: either the station's ice
-   observation for that day states no ice, or, if the station publishes no ice
-   observation for that day, its daily water temperature is at least 4 °C on that day and
-   each of the seven days before. If neither is available, the acquisition is excluded.
+4. An official ice observation or report covering the reach on that day states that it
+   was free of ice. If there is none, the acquisition is excluded. Water temperature does
+   not count: the agency's sensors sit near the river bed and cannot show surface ice.
 
 ### Selection
 
@@ -86,8 +89,8 @@ An acquisition from 1 March to 30 June in 2023 or 2024 is eligible if all of the
    before or after the event day, with a stage at least 30 cm lower and at least 70 % of
    cells classified on both dates. The smallest difference in days wins. Ties go to the
    earlier sensing start.
-3. If an event has no reference, it is logged and the next-highest stage is tried.
-4. If no pair qualifies, that is the result. The rule is not relaxed.
+3. If that event has no reference, the result is "no qualifying pair". A lower event is
+   not substituted and the rule is not relaxed.
 
 Every acquisition considered and every exclusion is recorded with its reason. No pair is
 known to qualify yet.
@@ -126,8 +129,15 @@ blocks and 100 independently labelled samples per class. These are minimums and 
 guarantee statistical adequacy. Neighbouring pixels are not independent samples.
 
 Two results are scored separately and never pooled. The primary one is the water class on
-the event date. The secondary one is "newly detected water candidate". Unknown cells are
-left out of the confusion matrix and counted in the abstention rate.
+the event date, scored against labels for that date. The secondary one is "newly detected
+water candidate". It needs independent labels for **both** dates at the same place, and is
+withheld without them, because event-date labels cannot tell new water from permanent
+water.
+
+A label counts for a date only if it describes the same calendar day, or if the labelling
+rule, fixed in advance, justifies a longer gap. Places whose true state is unknown on a
+needed date are left out and counted. Unknown predictions are left out of the confusion
+matrix and counted in the abstention rate.
 
 Reported together for each: confusion matrix, precision, recall, F1, intersection over union,
 class balance, coverage, abstention rate, and uncertainty by spatial block or event.

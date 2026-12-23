@@ -8,7 +8,7 @@ runnable uses invented numbers.
 
 | Layer | Source | Known | Still to verify |
 |---|---|---|---|
-| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Definition of the daily value, quality flags, ice remarks, datum history |
+| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Exact field definition, quality flags, ice observations, datum history |
 | Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
 | Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates | Bounded extract method, class definitions, building footprint semantics |
 | Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
@@ -27,7 +27,8 @@ Three questions are decided separately for each dataset.
 | Topographic database | Yes | Yes, with attribution and licence link | Yes, with attribution and licence link; the licence keeps applying to the provider's data inside a combined product | [Open data licence, 1 January 2025](https://geoportaal.maaruum.ee/opendata-licence) |
 | Elevation data | Yes | Unresolved | Unresolved | The elevation page points to an open data licence, but the licence text defines its object as the topographic database while also giving elevation attribution examples. Scope to be confirmed. |
 | Sentinel-1 and Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
-| River stage | Yes | Unresolved | Unresolved | The agency [announces free open data](https://www.ilmateenistus.ee/2024/02/keskkonnaagentuuri-meteoroloogilised-ja-hudroloogilised-avaandmed-on-kattesaadavad-keskkonnaportaalist/) without usage restrictions; the licence attached to the station series has not been located |
+| River stage, historical daily series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
+| Ice observations | Unresolved | Unresolved | Unresolved | No dataset located yet |
 | Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
 
 "Unresolved" counts as "no". The decision is checked at each step it governs: before
@@ -39,6 +40,8 @@ Required notices:
 
 - Land and Spatial Development Board data: licensor, dataset title and data or extraction
   date, plus the licence link whenever the data or a product containing it is published.
+- River stage: Estonian Environment Agency, dataset title, extraction date, a link to CC BY
+  4.0 and a note of any changes made.
 - Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
   Sentinel data [year]" for derived output.
 
