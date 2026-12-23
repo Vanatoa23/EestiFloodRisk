@@ -232,6 +232,9 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("optical.event.green_offset", -(10**6), "offsets"),
         ("terrain.manifest.missing_value", "-9999", "null"),
         ("terrain.height_m", [[30, 30, 30, -9999]] * 4, "Terrain heights"),
+        ("gauge.event.stage_cm", 243.0001, "more than 3 decimals"),
+        ("gauge.zero_m", 29.7701, "more than 3 decimals"),
+        ("terrain.height_m", [[31.2051] * 4] * 4, "more than 3 decimals"),
         ("gauge.event.stage_cm", -999, "Station stage"),
         ("gauge.zero_m", -9999, "Station zero"),
         ("gauge.x", 1e300, "plausible size"),
@@ -357,6 +360,11 @@ def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):
     file.write_text(json.dumps(scenario), encoding="utf-8")
     assert "NDWI 0.1000005)" in run("--scenario", file).stdout
     assert result_at(15, 25, "--scenario", file)["observations"]["event"]["ndwi"] > 0.1
+
+
+def test_measurements_are_shown_without_rounding(changed):
+    assert "= 32.20501 m" in changed("gauge.event.stage_cm", 243.501).stdout
+    assert "31.205 m LOCAL" in changed("terrain.height_m", [[31.205] * 4] * 4).stdout
 
 
 def test_contact_at_a_decimal_vertex_stays_zero(changed):

@@ -1,9 +1,8 @@
 """Station stage. Shown beside the evidence and never combined with terrain."""
 
-import math
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from eestifloodrisk.errors import InputError
 
@@ -26,5 +25,8 @@ class Stage:
         return self.zero_m + self.stage_cm / 100
 
 
-def distance_m(x: float, y: float, station_x: float, station_y: float) -> float:
-    return math.hypot(x - station_x, y - station_y)
+def distance_m(x: Decimal, y: Decimal, station_x: Decimal, station_y: Decimal) -> Decimal:
+    """Distance to the nearest 0.1 m. Enough digits are carried to round only once."""
+    with localcontext(prec=100):
+        distance = ((x - station_x) ** 2 + (y - station_y) ** 2).sqrt()
+        return distance.quantize(Decimal("0.1"), ROUND_HALF_UP)

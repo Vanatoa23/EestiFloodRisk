@@ -53,7 +53,7 @@ def _date(observation: Observation, row: int, col: int) -> dict:
 
 def _stage(stage) -> dict:
     try:
-        height, refusal = f"{stage.absolute_height_m():.2f}", None
+        height, refusal = _height(stage.absolute_height_m()), None
     except InputError as error:
         height, refusal = None, str(error)
     return {
@@ -104,7 +104,7 @@ def build(scenario: Scenario, x: Decimal, y: Decimal) -> dict:
         },
         "gauge": {
             "station": scenario.station_name,
-            "distance_m": round(distance_m(float(x), float(y), *scenario.station_xy), 1),
+            "distance_m": float(distance_m(x, y, *scenario.station_xy)),
             **{name: _stage(scenario.stages[name]) for name in dates},
         },
         "terrain": {
@@ -133,6 +133,11 @@ def _area(square_metres: float) -> str:
     if 0 < square_metres < 0.1:
         return "less than 0.1 m2"
     return f"{square_metres:.1f} m2"
+
+
+def _height(value: Decimal) -> str:
+    """At least two decimals, and every decimal the measurement has."""
+    return f"{value:.{max(2, -value.as_tuple().exponent)}f}"
 
 
 def _index(value: float) -> str:
@@ -196,7 +201,10 @@ def render(result: dict) -> str:
     if terrain["height_m"] is None:
         field("Height", f"unavailable: {terrain['unavailable_reason']}")
     else:
-        field("Height", f"{terrain['height_m']:.2f} m {terrain['height_reference']}")
+        field(
+            "Height",
+            f"{_height(Decimal(str(terrain['height_m'])))} m {terrain['height_reference']}",
+        )
 
     lines += ["", "Example building in this scenario (not specific to the point)"]
     field("Footprint", _area(building["footprint_m2"]))

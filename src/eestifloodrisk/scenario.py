@@ -45,7 +45,7 @@ class Scenario:
     times: dict[str, datetime]
     stages: dict[str, Stage]
     station_name: str
-    station_xy: tuple[float, float]
+    station_xy: tuple[Decimal, Decimal]
     terrain: np.ndarray
     terrain_qualifies: bool
     building: list[Point]
@@ -137,7 +137,9 @@ def _check_text(value, depth: int = 0) -> None:
             _check_text(item, depth + 1)
 
 
-def _check_range(value, low: float, high: float, what: str) -> None:
+def _check_measurement(value: int | Decimal, low: int, high: int, what: str) -> None:
+    if Decimal(value).as_tuple().exponent < -3:
+        raise InputError(f"{what} must not have more than 3 decimals.")
     if not low <= value <= high:
         raise InputError(f"{what} must be between {low} and {high}.")
 
@@ -249,8 +251,8 @@ def _build(root, digest: str) -> Scenario:
             raise InputError(f"'{where}.nodata_dn' does not match the manifest missing value.")
 
     terrain = _array(data["terrain"], "height_m", "terrain", grid.shape, (int, Decimal, type(None)))
-    for height in terrain[np.isfinite(terrain)]:
-        _check_range(height, MIN_HEIGHT_M, MAX_HEIGHT_M, "Terrain heights in metres")
+    for height in (h for row in data["terrain"]["height_m"] for h in row if h is not None):
+        _check_measurement(height, MIN_HEIGHT_M, MAX_HEIGHT_M, "Terrain heights in metres")
     gauge = data["gauge"]
     stages = {name: _stage(gauge, name, times[name]) for name in times}
     if stages["reference"].day == stages["event"].day:
@@ -263,8 +265,10 @@ def _build(root, digest: str) -> Scenario:
         if manifests[name]["observed_at"] != declared:
             raise InputError(f"Manifest observation times of '{name}' do not match its data.")
     for stage in stages.values():
-        _check_range(stage.stage_cm, MIN_STAGE_CM, MAX_STAGE_CM, "Station stage in centimetres")
-        _check_range(stage.zero_m, MIN_HEIGHT_M, MAX_HEIGHT_M, "Station zero in metres")
+        _check_measurement(
+            stage.stage_cm, MIN_STAGE_CM, MAX_STAGE_CM, "Station stage in centimetres"
+        )
+        _check_measurement(stage.zero_m, MIN_HEIGHT_M, MAX_HEIGHT_M, "Station zero in metres")
     if stages["event"].zero_reference != SYNTHETIC_HEIGHT:
         raise InputError("Station zero reference is not the synthetic height system.")
     return Scenario(
@@ -276,8 +280,8 @@ def _build(root, digest: str) -> Scenario:
         stages=stages,
         station_name=_get(gauge, "station", str, "gauge"),
         station_xy=(
-            float(_get(gauge, "x", number, "gauge")),
-            float(_get(gauge, "y", number, "gauge")),
+            Decimal(_get(gauge, "x", number, "gauge")),
+            Decimal(_get(gauge, "y", number, "gauge")),
         ),
         terrain=terrain,
         terrain_qualifies=bool(

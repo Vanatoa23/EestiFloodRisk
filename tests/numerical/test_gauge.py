@@ -23,4 +23,12 @@ def test_num_08_unverified_zero_is_refused():
 
 
 def test_distance():
-    assert distance_m(3, 4, 0, 0) == 5
+    assert distance_m(*map(Decimal, (3, 4, 0, 0))) == 5
+
+
+@pytest.mark.parametrize(
+    ("x", "expected"),
+    [("5.049999999999999999", "0.0"), ("5.05", "0.1"), ("5.050000000000000001", "0.1")],
+)
+def test_distance_is_rounded_once(x, expected):
+    assert distance_m(Decimal(x), Decimal(35), Decimal(5), Decimal(35)) == Decimal(expected)
