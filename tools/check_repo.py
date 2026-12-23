@@ -1,5 +1,8 @@
 """Repository hygiene gate: private data, unexpected files and broken document links.
 
+Every public file must match an approved path below. Patterns cannot recognise private
+prose, so a reviewer still reads the content of approved files.
+
 Uses only the standard library so it can run before anything is installed.
 """
 
@@ -9,7 +12,12 @@ import sys
 from pathlib import Path
 
 MAX_BYTES = 200_000
-ALLOWED_SUFFIXES = {".md", ".py", ".toml", ".yml", ".json", ".lock", ".txt", ".in", ""}
+REGULAR_FILE_MODES = {"100644", "100755"}
+APPROVED_PATHS = re.compile(
+    r"README\.md|\.gitignore|\.gitattributes"
+    r"|docs/(?:architecture|data-sources|limitations|scientific-method|validation)\.md"
+    r"|tools/check_repo\.py|\.github/workflows/ci\.yml"
+)
 FORBIDDEN = {
     "email address": re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}"),
     "local user path": re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/(?:home|Users|c/Users)/\w", re.I),
@@ -24,18 +32,22 @@ FORBIDDEN = {
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
-def tracked_files(root: Path) -> list[Path]:
+def tracked_files(root: Path) -> list[tuple[str, str]]:
+    """Return (mode, name) of every entry in the Git index."""
     output = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True
+        ["git", "ls-files", "--stage", "-z"], cwd=root, check=True, capture_output=True
     ).stdout.decode("utf-8")
-    return [root / name for name in output.split("\0") if name]
+    entries = (entry.split("\t", 1) for entry in output.split("\0") if entry)
+    return [(details.split(" ")[0], name) for details, name in entries]
 
 
-def check_file(path: Path, root: Path) -> list[str]:
-    name = path.relative_to(root).as_posix()
+def check_file(root: Path, mode: str, name: str) -> list[str]:
+    if mode not in REGULAR_FILE_MODES:
+        return [f"{name}: links and submodules are not allowed"]
     problems = []
-    if path.suffix.lower() not in ALLOWED_SUFFIXES:
-        problems.append(f"{name}: file type is not on the allowed list")
+    if not APPROVED_PATHS.fullmatch(name):
+        problems.append(f"{name}: path is not on the approved list")
+    path = root / name
     data = path.read_bytes()
     if len(data) > MAX_BYTES:
         problems.append(f"{name}: {len(data)} bytes is over the {MAX_BYTES} byte limit")
@@ -52,7 +64,7 @@ def check_file(path: Path, root: Path) -> list[str]:
                 if "://" in target or target.startswith("#"):
                     continue
                 if not (path.parent / target.split("#")[0]).exists():
-                    problems.append(f"{name}:{number}: broken link to {target}")
+                    problems.append(f"{name}:{number}: broken link")
     return problems
 
 
@@ -62,7 +74,7 @@ def main() -> int:
     if not files:
         print("No tracked files found; refusing to report success.")
         return 1
-    problems = [problem for path in files for problem in check_file(path, root)]
+    problems = [problem for file in files for problem in check_file(root, *file)]
     print("\n".join(problems) if problems else f"Checked {len(files)} files: no problems.")
     return 1 if problems else 0
 

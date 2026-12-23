@@ -24,19 +24,21 @@ Three questions are decided separately for each dataset.
 
 | Dataset | Use locally | Redistribute source data | Publish derived output | Basis |
 |---|---|---|---|---|
-| Topographic database | Yes | Yes, with attribution and licence link | Yes, with attribution | [Open data licence, 1 January 2025](https://geoportaal.maaruum.ee/opendata-licence) |
+| Topographic database | Yes | Yes, with attribution and licence link | Yes, with attribution and licence link; the licence keeps applying to the provider's data inside a combined product | [Open data licence, 1 January 2025](https://geoportaal.maaruum.ee/opendata-licence) |
 | Elevation data | Yes | Unresolved | Unresolved | The elevation page points to an open data licence, but the licence text defines its object as the topographic database while also giving elevation attribution examples. Scope to be confirmed. |
-| Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
+| Sentinel-1 and Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
 | River stage | Yes | Unresolved | Unresolved | The agency [announces free open data](https://www.ilmateenistus.ee/2024/02/keskkonnaagentuuri-meteoroloogilised-ja-hudroloogilised-avaandmed-on-kattesaadavad-keskkonnaportaalist/) without usage restrictions; the licence attached to the station series has not been located |
 | Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
 
-"Unresolved" means the data stays out of this repository. This table is a working
+"Unresolved" counts as "no". The decision is checked at each step it governs: before
+processing, before source data is shared, and before a derived result is published.
+Unresolved data stays out of this repository. This table is a working
 reading of the terms, not legal advice.
 
 Required notices:
 
 - Land and Spatial Development Board data: licensor, dataset title and data or extraction
-  date, plus the licence link when data is redistributed.
+  date, plus the licence link whenever the data or a product containing it is published.
 - Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
   Sentinel data [year]" for derived output.
 
@@ -50,13 +52,15 @@ pipeline.
 
 | Group | Fields |
 |---|---|
-| Identity | provider, title, edition, source URL |
+| Identity | provider, title, edition, source URL, exact product and file identifiers |
 | Time | retrieval time, observation time, valid range |
 | Space | bounds, native resolution, CRS, vertical reference, transformation |
 | Values | units, quality flags, missing-value convention |
 | Permission | licence URL, attribution, the three decisions above |
-| Processing | retrieval method, processing steps, software versions |
+| Processing | retrieval method including the exact query, processing steps, software versions |
 | Status | known limitations, verification status |
 
 A field that does not apply is recorded as "not applicable" with a reason, not omitted.
-Integrity digests of external source files are kept privately with the raw data.
+Integrity digests of external source files and the saved catalogue response are kept
+privately with the raw data. Every result carries an identifier that leads to the exact
+input digests and catalogue response behind it.

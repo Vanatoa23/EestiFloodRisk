@@ -32,11 +32,18 @@ product's own metadata:
 reflectance = (DN + offset) / quantification
 ```
 
-The offset is −1000 for products of processing baseline 04.00 and later, and 0 before.
-It is never guessed: a product whose metadata lacks the offset or the quantification
-value is rejected. DN 0 is nodata. Negative reflectance is treated as invalid, because
-it makes the index below meaningless. Reflectance above 1 is physically possible and is
-kept.
+| Processing baseline | Offset |
+|---|---|
+| 04.00 or later | Read from the product (−1000 at the time of writing). Missing: rejected |
+| Before 04.00 | 0. The offset field did not exist then |
+| Not stated | Rejected |
+
+A missing quantification value is always rejected. DN 0 is nodata.
+
+Negative reflectance is a legitimate product value over very dark surfaces, but it can
+push the index outside −1 to 1. Rule B0 therefore treats it as unknown. This is a choice,
+and its cost is that some dark water will be lost. Reflectance above 1 is physically
+possible and is kept.
 
 ## Water rule B0
 
@@ -98,13 +105,19 @@ These are engineering rules and say nothing about accuracy. If an optical gate f
 the comparison is withheld everywhere in that scene pair, including at cells that look
 valid. If the terrain gate fails, terrain is reported as unavailable.
 
+Terrain uses the official 10 m DTM. An analysis cell takes the value of the DTM sample
+whose cell contains the analysis cell's centre, without interpolation. The cell counts as
+covered only if that sample is a valid height.
+
 ## Evidence categories
+
+The conditions are tested in this order, and the first that holds decides.
 
 | Category | Condition |
 |---|---|
 | Insufficient evidence | An optical gate fails, or either date is unknown at the cell |
-| Limited evidence | Both dates are classified, but the class on at least one date changes when the threshold is −0.10 or +0.10 instead of 0 |
-| Usable observation | Both dates are classified, and neither class changes at −0.10 or +0.10 |
+| Limited evidence | Both optical gates pass and both dates are classified, but the class on at least one date changes when the threshold is −0.10 or +0.10 instead of 0 |
+| Usable observation | Both optical gates pass, both dates are classified, and neither class changes at −0.10 or +0.10 |
 
 "Usable" means the observation can be read. It is not a probability or an accuracy
 statement, and no percentage confidence is given.
