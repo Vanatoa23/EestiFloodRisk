@@ -20,3 +20,9 @@ def parse_decimal(text: str) -> Decimal:
     if value.as_tuple().exponent < -MAX_DECIMALS:
         raise InputError(f"{shown} has more than {MAX_DECIMALS} decimals.")
     return value
+
+
+def plain(value: int | float | Decimal) -> str:
+    """Every digit, never scientific notation, without a trailing ".0"."""
+    text = f"{Decimal(str(value)):f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text

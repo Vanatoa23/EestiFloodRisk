@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
+from eestifloodrisk.decimals import plain
 from eestifloodrisk.errors import InputError
 
 Number = int | float | Decimal
@@ -48,8 +49,8 @@ class Grid:
         if not (0 <= row < self.rows and 0 <= col < self.cols):
             raise InputError(
                 f"Location x={x}, y={y} is outside the covered area: "
-                f"x from {self.xmin:g} up to but not including {self.xmax:g}, "
-                f"y above {self.ymin:g} up to {self.ymax:g} ({self.crs}, metres)."
+                f"x from {plain(self.xmin)} up to but not including {plain(self.xmax)}, "
+                f"y above {plain(self.ymin)} up to {plain(self.ymax)} ({self.crs}, metres)."
             )
         return row, col
 

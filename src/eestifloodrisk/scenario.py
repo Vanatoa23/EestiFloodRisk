@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from eestifloodrisk.decimals import MAX_NUMBER, parse_decimal
+from eestifloodrisk.decimals import MAX_NUMBER, parse_decimal, plain
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.exposure import Point, parse_polygon
 from eestifloodrisk.gauge import Stage
@@ -223,7 +223,7 @@ def _build(root, digest: str) -> Scenario:
         manifests[name] = data[name].get("manifest")
         check_manifest(name, manifests[name], grid.crs, units)
     if grid.cell_m != CELL_M:
-        raise InputError(f"Grid cells must be {CELL_M} m, not {grid.cell_m:g} m.")
+        raise InputError(f"Grid cells must be {CELL_M} m, not {plain(grid.cell_m)} m.")
     for name in ("optical", "terrain"):
         if manifests[name]["native_resolution"] != f"{CELL_M} m":
             raise InputError(f"Dataset '{name}' does not have the {CELL_M} m grid resolution.")

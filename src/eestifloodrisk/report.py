@@ -5,6 +5,7 @@ import textwrap
 from decimal import Decimal
 
 from eestifloodrisk import METHOD_VERSION, __version__
+from eestifloodrisk.decimals import plain
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.exposure import overlap
 from eestifloodrisk.gauge import distance_m
@@ -175,7 +176,7 @@ def render(result: dict) -> str:
     field(
         "Cell",
         f"row {location['row'] + 1}, column {location['column'] + 1}; "
-        f"{location['cell_size_m']:g} m x {location['cell_size_m']:g} m",
+        f"{plain(location['cell_size_m'])} m x {plain(location['cell_size_m'])} m",
     )
 
     lines += ["", "Satellite-style observations"]
@@ -185,10 +186,10 @@ def render(result: dict) -> str:
         )
         field(f"{name.capitalize()} date", f"{item['acquired_at']}: {item['class']} ({detail})")
 
-    lines += ["", f"Station ({gauge['station']}, {gauge['distance_m']:g} m away)"]
+    lines += ["", f"Station ({gauge['station']}, {plain(gauge['distance_m'])} m away)"]
     for name in result["observations"]:
         item = gauge[name]
-        text = f"{item['date']}: {item['stage_cm_above_station_zero']:g} cm above station zero"
+        text = f"{item['date']}: {plain(item['stage_cm_above_station_zero'])} cm above station zero"
         if item["water_level_m"] is not None:
             text += f" = {item['water_level_m']} m {item['height_reference']}"
         else:

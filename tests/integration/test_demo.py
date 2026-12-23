@@ -367,6 +367,14 @@ def test_measurements_are_shown_without_rounding(changed):
     assert "31.205 m LOCAL" in changed("terrain.height_m", [[31.205] * 4] * 4).stdout
 
 
+def test_large_values_keep_every_digit_in_the_text(changed):
+    assert "1234.567 cm above station zero = 42.11567 m" in " ".join(
+        changed("gauge.event.stage_cm", 1234.567).stdout.split()
+    )
+    assert "123456.7 m away" in changed("gauge.x", 123471.7, "--y", "35").stdout
+    assert "1234567 m away" in changed("gauge.x", 1234582, "--y", "35").stdout
+
+
 def test_contact_at_a_decimal_vertex_stays_zero(changed):
     polygon = [[9.9, 20], [10, 20], [10, 30], [9.9, 30]]  # touches the candidate cell at x = 10
     result = json.loads(changed("building.polygon", polygon, "--format", "json").stdout)
