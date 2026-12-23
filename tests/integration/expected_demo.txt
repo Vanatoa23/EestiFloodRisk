@@ -1,0 +1,55 @@
+SYNTHETIC DEMONSTRATION. All numbers are invented to test the method. They do
+not describe any real place, date, river or building.
+
+RESULT: newly detected water candidate
+EVIDENCE: usable observation
+  Both dates are classified and stable to the threshold
+
+This is an observation comparison, not a flood probability, water depth,
+damage estimate or safety statement.
+
+Location
+  Point             x=15, y=25 (LOCAL-SYNTHETIC, metres)
+  Cell              row 2, column 2; 10 m x 10 m
+
+Satellite-style observations
+  Reference date    2001-04-10T09:40:00+00:00: non-water (NDWI -0.50)
+  Event date        2001-05-05T09:40:00+00:00: water (NDWI 0.50)
+
+Station (Synthetic station, 14.1 m away)
+  Reference date    2001-04-10: 180 cm above station zero = 31.57 m LOCAL-
+                    SYNTHETIC-HEIGHT
+  Event date        2001-05-05: 243 cm above station zero = 32.20 m LOCAL-
+                    SYNTHETIC-HEIGHT
+  Meaning           Invented daily mean stage. Applies at the station only.
+
+Ground
+  Height            31.20 m LOCAL-SYNTHETIC-HEIGHT
+
+Example building in this scenario (not specific to the point)
+  Footprint         200.0 m2
+  Overlap           150.0 m2 with newly detected water candidates, of which
+                    100.0 m2 limited evidence
+  Unknown           0.0 m2 over cells without evidence
+  Not covered       0.0 m2 outside the grid
+  Meaning           Shared area only. It does not show flooding inside or
+                    damage.
+
+Map (north up, chosen cell in brackets)
+   W  ?  .  ? 
+   W [N] N  . 
+   W  N  N  . 
+   W  ?  L  ? 
+   W  water detected on both dates
+   N  newly detected water candidate
+   L  water no longer detected
+   .  no water detected on either date
+   ?  insufficient comparison evidence
+
+Coverage and source
+  Classified cells  reference 14/16, event 14/16, both 12/16
+  Scenario          Synthetic scenario v1: small river, two invented dates
+  Scenario SHA-256  2b87bcf9ebdb1e9009795b0dbbb52473757680a03fb2823d68788ff4a2
+                    4a3b85
+  Version           software 0.1.0, method 1.0
+  Add --format json for full provenance of every dataset.

@@ -132,9 +132,7 @@ def render(result: dict) -> str:
 
     def field(label: str, text: str):
         lines.extend(
-            textwrap.wrap(
-                text, 78, initial_indent=f"  {label:<18}", subsequent_indent=" " * 20
-            )
+            textwrap.wrap(text, 78, initial_indent=f"  {label:<18}", subsequent_indent=" " * 20)
         )
 
     paragraph(result["notice"])
@@ -209,7 +207,8 @@ def render(result: dict) -> str:
     field("Scenario", result["scenario"])
     field("Scenario SHA-256", provenance["scenario_sha256"])
     field(
-        "Version", f"software {provenance['software_version']}, method {provenance['method_version']}"
+        "Version",
+        f"software {provenance['software_version']}, method {provenance['method_version']}",
     )
     lines.append("  Add --format json for full provenance of every dataset.")
     return "\n".join(lines) + "\n"

@@ -1,0 +1,179 @@
+"""The command a user runs, checked end to end against arrays worked out by hand."""
+
+import copy
+import json
+import subprocess
+import sys
+from importlib.resources import files
+from pathlib import Path
+
+import pytest
+
+from eestifloodrisk.scenario import load
+
+FIXTURE = json.loads(
+    (files("eestifloodrisk") / "fixtures" / "synthetic_v1.json").read_text(encoding="utf-8")
+)
+W, N, U = 1, 0, 255
+
+
+def run(*arguments):
+    return subprocess.run(
+        [sys.executable, "-m", "eestifloodrisk", "demo", *map(str, arguments)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+
+
+def result_at(x, y, *arguments):
+    done = run("--x", x, "--y", y, "--format", "json", *arguments)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.fixture
+def changed(tmp_path):
+    """Run the demo on the fixture after one change; None deletes the field."""
+
+    def change(path, value, *arguments):
+        scenario = copy.deepcopy(FIXTURE)
+        *parents, last = path.split(".")
+        target = scenario
+        for key in parents:
+            target = target[key]
+        if value is None:
+            del target[last]
+        else:
+            target[last] = value
+        file = tmp_path / "scenario.json"
+        file.write_text(json.dumps(scenario), encoding="utf-8")
+        return run("--scenario", file, *arguments)
+
+    return change
+
+
+def test_classes_match_the_hand_worked_arrays():
+    pair = load().pair
+    assert pair.reference.water.tolist() == [[W, N, N, U], [W, N, N, N], [W, N, N, N], [W, N, W, U]]
+    assert pair.event.water.tolist() == [[W, U, N, N], [W, W, W, N], [W, W, W, N], [W, U, N, N]]
+    assert pair.known_cells == {"reference": 14, "event": 14, "joint": 12}
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "comparison", "category"),
+    [
+        (15, 25, "newly detected water candidate", "usable observation"),
+        (25, 15, "newly detected water candidate", "limited evidence"),
+        (5, 25, "water detected on both dates", "usable observation"),
+        (25, 5, "water no longer detected", "usable observation"),
+        (25, 35, "no water detected on either date", "usable observation"),
+        (35, 25, "no water detected on either date", "limited evidence"),
+        (15, 35, "insufficient comparison evidence", "insufficient evidence"),
+        (35, 5, "insufficient comparison evidence", "insufficient evidence"),
+    ],
+)
+def test_every_outcome_through_the_command(x, y, comparison, category):
+    result = result_at(x, y)
+    assert result["comparison"] == comparison
+    assert result["evidence"]["category"] == category
+    assert result["evidence"]["reasons"]
+    assert result["notice"].startswith("SYNTHETIC")
+
+
+def test_context_overlap_and_provenance():
+    result = result_at(15, 25)
+    assert result["gauge"]["event"]["water_level_m"] == "32.20"
+    assert result["gauge"]["reference"]["water_level_m"] == "31.57"
+    assert result["gauge"]["distance_m"] == 14.1
+    assert result["terrain"]["height_m"] == 31.2
+    assert result["building_overlap"] == {
+        "footprint_m2": 200.0,
+        "newly_detected_candidate_overlap_m2": 150.0,
+        "of_which_threshold_sensitive_m2": 100.0,
+        "unknown_overlap_m2": 0.0,
+        "outside_coverage_m2": 0.0,
+    }
+    assert result["map"] == ["W?.?", "WNN.", "WNN.", "W?L?"]
+    assert set(result["provenance"]["datasets"]) == {"optical", "gauge", "terrain", "building"}
+
+
+def test_text_output_is_stable_plain_and_labelled():
+    first, second = run(), run()
+    assert first.returncode == 0
+    assert first.stdout == second.stdout
+    assert first.stdout == Path(__file__).with_name("expected_demo.txt").read_text(encoding="utf-8")
+    assert first.stdout.isascii()
+    assert max(map(len, first.stdout.splitlines())) <= 80
+
+
+def test_failed_coverage_withholds_the_comparison_everywhere(changed):
+    cloudy = [[9, 9, 9, 9], [6, 6, 6, 4], [6, 6, 6, 4], [6, 4, 4, 4]]
+    done = changed("optical.event.scl", cloudy, "--format", "json")
+    result = json.loads(done.stdout)
+    assert result["evidence"]["category"] == "insufficient evidence"
+    assert result["comparison"] == "insufficient comparison evidence"
+    assert result["coverage"]["gate_failures"]
+    assert result["map"] == ["????"] * 4
+    assert result["building_overlap"]["unknown_overlap_m2"] == 200.0
+
+
+def test_missing_terrain_is_reported_not_filled(changed):
+    heights = copy.deepcopy(FIXTURE["terrain"]["height_m"])
+    heights[3][3] = float("nan")
+    done = changed("terrain.height_m", heights)
+    assert done.returncode == 2  # NaN is not valid JSON
+    heights[3][3] = None
+    done = changed("terrain.height_m", heights)
+    assert done.returncode == 0
+    assert "unavailable" in done.stdout
+
+
+def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
+    done = changed("gauge.event.zero_verified", False, "--format", "json")
+    event = json.loads(done.stdout)["gauge"]["event"]
+    assert event["water_level_m"] is None
+    assert "not verified" in event["conversion_refused"]
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        ("optical.manifest.data_kind", "real", "cannot process real data"),
+        ("optical.manifest.attribution", None, "attribution"),
+        ("terrain.manifest.licence_url", {"not_applicable": " "}, "licence_url"),
+        ("gauge.manifest.permissions.use_locally", False, "does not permit local use"),
+        ("building.manifest.permissions.publish_derived", "yes", "permissions.publish_derived"),
+        ("building.manifest", None, "no manifest"),
+        ("terrain.manifest.crs", "EPSG:3301", "CRS"),
+        ("grid.crs", "EPSG:3301", "CRS"),
+        ("gauge.manifest.units", "m", "units"),
+        ("terrain.manifest.vertical_reference", "unknown", "vertical reference"),
+        ("gauge.zero_reference", "unknown", "zero reference"),
+        ("optical.event.offset", None, "offset"),
+        ("optical.event.quantification", 0, "quantification"),
+        ("optical.event.acquired_at", "2001-05-05T09:40:00", "UTC offset"),
+        ("optical.event.green_dn", [[1, 2]], "4 rows"),
+        ("optical.event.scl", [[4, 4, 4, 4]] * 3 + [[4, 4, 4, 12]], "undefined classes"),
+        ("gauge.event.date", "2001-05-06", "not the day"),
+        ("gauge.event.stage_cm", "243", "wrong type"),
+        ("building.polygon", [[0, 0], [10, 10], [10, 0], [0, 10]], "crosses"),
+    ],
+)
+def test_invalid_input_stops_with_a_clear_message(changed, path, value, message):
+    done = changed(path, value)
+    assert done.returncode == 2
+    assert done.stdout == ""
+    assert done.stderr.startswith("Cannot give a result.")
+    assert message in done.stderr
+    assert "Traceback" not in done.stderr
+
+
+def test_location_and_file_problems_are_explained(tmp_path):
+    outside = run("--x", 100, "--y", 5)
+    assert outside.returncode == 2
+    assert "outside the covered area" in outside.stderr
+    assert run("--scenario", tmp_path / "none.json").returncode == 2
+    (tmp_path / "bad.json").write_text("{", encoding="utf-8")
+    assert "not valid JSON" in run("--scenario", tmp_path / "bad.json").stderr

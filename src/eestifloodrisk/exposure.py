@@ -17,7 +17,9 @@ Point = tuple[Fraction, Fraction]
 
 def _doubled_area(ring: list[Point]) -> Fraction:
     following = ring[1:] + ring[:1]
-    return sum((a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, following, strict=True)), Fraction(0))
+    return sum(
+        (a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, following, strict=True)), Fraction(0)
+    )
 
 
 def _side(a: Point, b: Point, c: Point) -> int:
@@ -91,7 +93,12 @@ def overlap(ring: list[Point], grid: Grid, comparison: np.ndarray, sensitive: np
         for col in range(grid.cols):
             west, south, east, north = map(Fraction, grid.cell_bounds(row, col))
             part = ring
-            for axis, limit, above in ((0, west, True), (0, east, False), (1, south, True), (1, north, False)):
+            for axis, limit, above in (
+                (0, west, True),
+                (0, east, False),
+                (1, south, True),
+                (1, north, False),
+            ):
                 part = _clip(part, axis, limit, above)
             area = abs(_doubled_area(part)) / 2
             areas["covered"] += area

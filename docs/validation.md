@@ -141,6 +141,6 @@ accuracy claim.
 - Same inputs and locked environment give identical classes, masks and report text.
 - Mandatory tests need no network and no credentials.
 - CI tests the exact commit under review, and separately its merge with the main branch.
-- A passing CI run shows only that the checks it lists have passed. At this stage those
-  are file hygiene checks. Later milestones add the numerical and spatial cases above. No
+- A passing CI run shows only that the checks it lists have passed. From
+  EF-010 those are the cases above marked EF-010 and the numerical cases, on invented data. No
   CI result shows that the method maps floods correctly.

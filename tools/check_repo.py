@@ -17,6 +17,9 @@ APPROVED_PATHS = re.compile(
     r"README\.md|\.gitignore|\.gitattributes"
     r"|docs/(?:architecture|data-sources|limitations|scientific-method|validation)\.md"
     r"|tools/check_repo\.py|\.github/workflows/ci\.yml"
+    r"|pyproject\.toml|requirements\.(?:in|lock)"
+    r"|src/eestifloodrisk/\w+\.py|src/eestifloodrisk/fixtures/synthetic_v1\.json"
+    r"|tests/(?:unit|numerical|integration)/test_\w+\.py|tests/integration/expected_demo\.txt"
 )
 FORBIDDEN = {
     "email address": re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}"),
