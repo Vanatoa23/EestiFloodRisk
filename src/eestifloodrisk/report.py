@@ -122,6 +122,17 @@ def build(scenario: Scenario, x: float, y: float) -> dict:
     }
 
 
+def _area(square_metres: float) -> str:
+    """Never show a real overlap as zero."""
+    if 0 < square_metres < 0.1:
+        return "less than 0.1 m2"
+    return f"{square_metres:.1f} m2"
+
+
+def _index(value: float) -> str:
+    return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
 def render(result: dict) -> str:
     """Plain ASCII text, so it displays in any console encoding."""
     location, evidence, gauge = result["location"], result["evidence"], result["gauge"]
@@ -152,7 +163,9 @@ def render(result: dict) -> str:
 
     lines += ["", "Satellite-style observations"]
     for name, item in result["observations"].items():
-        detail = f"NDWI {item['ndwi']:.2f}" if item["ndwi"] is not None else item["unknown_reason"]
+        detail = (
+            f"NDWI {_index(item['ndwi'])}" if item["ndwi"] is not None else item["unknown_reason"]
+        )
         field(f"{name.capitalize()} date", f"{item['acquired_at']}: {item['class']} ({detail})")
 
     lines += ["", f"Station ({gauge['station']}, {gauge['distance_m']:g} m away)"]
@@ -174,15 +187,15 @@ def render(result: dict) -> str:
         field("Height", f"{terrain['height_m']:.2f} m {terrain['height_reference']}")
 
     lines += ["", "Example building in this scenario (not specific to the point)"]
-    field("Footprint", f"{building['footprint_m2']:.1f} m2")
+    field("Footprint", _area(building["footprint_m2"]))
     field(
         "Overlap",
-        f"{building['newly_detected_candidate_overlap_m2']:.1f} m2 with newly detected water "
-        f"candidates, of which {building['of_which_threshold_sensitive_m2']:.1f} m2 limited "
+        f"{_area(building['newly_detected_candidate_overlap_m2'])} with newly detected water "
+        f"candidates, of which {_area(building['of_which_threshold_sensitive_m2'])} limited "
         "evidence",
     )
-    field("Unknown", f"{building['unknown_overlap_m2']:.1f} m2 over cells without evidence")
-    field("Not covered", f"{building['outside_coverage_m2']:.1f} m2 outside the grid")
+    field("Unknown", f"{_area(building['unknown_overlap_m2'])} over cells without evidence")
+    field("Not covered", f"{_area(building['outside_coverage_m2'])} outside the grid")
     field("Meaning", "Shared area only. It does not show flooding inside or damage.")
 
     lines += ["", "Map (north up, chosen cell in brackets)"]

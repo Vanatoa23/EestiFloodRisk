@@ -6,6 +6,7 @@ REQUIRED = (
     "provider",
     "title",
     "edition",
+    "identifiers",
     "source_url",
     "retrieved_at",
     "observed_at",

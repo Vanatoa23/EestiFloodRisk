@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -20,7 +21,9 @@ from eestifloodrisk.water import Observation, Pair
 
 SYNTHETIC_CRS = "LOCAL-SYNTHETIC"
 SYNTHETIC_HEIGHT = "LOCAL-SYNTHETIC-HEIGHT"
+CELL_M = 10
 MIN_TERRAIN_COVERAGE_PCT = 99
+MAX_NUMBER = 1e9  # far beyond any valid coordinate, height or digital number
 UNITS = {"optical": "DN", "gauge": "cm", "terrain": "m", "building": "m"}
 
 
@@ -40,13 +43,17 @@ class Scenario:
     manifests: dict[str, dict]
 
 
+def _in_range(value: int | float) -> bool:
+    return abs(value) <= MAX_NUMBER  # false for infinity and NaN, exact for huge integers
+
+
 def _get(container, key: str, kind, where: str):
     value = container.get(key) if isinstance(container, dict) else None
     kinds = kind if isinstance(kind, tuple) else (kind,)
     if type(value) not in kinds:
         raise InputError(f"'{where}.{key}' is missing or has the wrong type.")
-    if type(value) is float and not math.isfinite(value):
-        raise InputError(f"'{where}.{key}' must be a finite number.")
+    if type(value) in (int, float) and not _in_range(value):
+        raise InputError(f"'{where}.{key}' must be a finite number of a plausible size.")
     if type(value) is str and not value.strip():
         raise InputError(f"'{where}.{key}' must not be empty.")
     return value
@@ -58,13 +65,12 @@ def _array(container, key: str, where: str, shape, kinds) -> np.ndarray:
         raise InputError(f"'{where}.{key}' must have {shape[0]} rows of {shape[1]} values.")
     if any(type(value) not in kinds for row in rows for value in row):
         raise InputError(f"'{where}.{key}' contains a value of the wrong type.")
-    try:
-        return np.array(
-            [[math.nan if value is None else value for value in row] for row in rows],
-            dtype=np.int64 if kinds == (int,) else np.float64,
-        )
-    except OverflowError as error:
-        raise InputError(f"'{where}.{key}' contains a number that is too large.") from error
+    if any(value is not None and not _in_range(value) for row in rows for value in row):
+        raise InputError(f"'{where}.{key}' contains a number of an implausible size.")
+    return np.array(
+        [[math.nan if value is None else value for value in row] for row in rows],
+        dtype=np.int64 if kinds == (int,) else np.float64,
+    )
 
 
 def _time(container, key: str, where: str) -> datetime:
@@ -75,6 +81,8 @@ def _time(container, key: str, where: str) -> datetime:
         raise InputError(f"'{where}.{key}' is not an ISO 8601 time.") from error
     if value.utcoffset() is None:
         raise InputError(f"'{where}.{key}' needs an explicit UTC offset.")
+    if not 1970 <= value.year <= 2100:
+        raise InputError(f"'{where}.{key}' must be between the years 1970 and 2100.")
     return value
 
 
@@ -100,6 +108,25 @@ def _stage(gauge, name: str, observed: datetime) -> Stage:
     )
 
 
+def _observation(record, where: str, shape) -> Observation:
+    baseline = _get(record, "processing_baseline", str, where)
+    if not re.fullmatch(r"\d\d\.\d\d", baseline):
+        raise InputError(f"'{where}.processing_baseline' must look like 04.00.")
+    offsets = {name: _get(record, name, int, where) for name in ("green_offset", "nir_offset")}
+    if baseline < "04.00" and any(offsets.values()):
+        raise InputError(f"'{where}' has an offset, but baselines before 04.00 have none.")
+    return Observation.from_digital_numbers(
+        green_dn=_array(record, "green_dn", where, shape, (int,)),
+        nir_dn=_array(record, "nir_dn", where, shape, (int,)),
+        band_flagged=_array(record, "band_flagged", where, shape, (int,)),
+        scl=_array(record, "scl", where, shape, (int,)),
+        quantification=_get(record, "quantification", (int, float), where),
+        nodata_dn=_get(record, "nodata_dn", int, where),
+        saturated_dn=_get(record, "saturated_dn", int, where),
+        **offsets,
+    )
+
+
 def _reject_constant(name: str):
     raise InputError(f"Scenario contains {name}, which is not a valid number.")
 
@@ -120,7 +147,9 @@ def load(path: Path | None = None) -> Scenario:
         raise InputError(f"Cannot read scenario file: {error.strerror}.") from error
     try:
         root = json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_keys)
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
+    except InputError:
+        raise
+    except (ValueError, RecursionError) as error:
         raise InputError("Scenario file is not valid JSON.") from error
     return _build(root, hashlib.sha256(raw).hexdigest())
 
@@ -145,30 +174,30 @@ def _build(root, digest: str) -> Scenario:
         data[name] = _get(root, name, dict, "scenario")
         manifests[name] = data[name].get("manifest")
         check_manifest(name, manifests[name], grid.crs, units)
+    if grid.cell_m != CELL_M:
+        raise InputError(f"Grid cells must be {CELL_M} m, not {grid.cell_m:g} m.")
+    for name in ("optical", "terrain"):
+        if manifests[name]["native_resolution"] != f"{CELL_M} m":
+            raise InputError(f"Dataset '{name}' does not have the {CELL_M} m grid resolution.")
+    for name in ("terrain", "gauge"):
+        if manifests[name]["vertical_reference"] != SYNTHETIC_HEIGHT:
+            raise InputError(f"The {name} vertical reference is not the synthetic height system.")
 
     observations, times = {}, {}
     for name in ("reference", "event"):
         where = f"optical.{name}"
         record = _get(data["optical"], name, dict, "optical")
         times[name] = _time(record, "acquired_at", where)
-        observations[name] = Observation.from_digital_numbers(
-            green_dn=_array(record, "green_dn", where, grid.shape, (int,)),
-            nir_dn=_array(record, "nir_dn", where, grid.shape, (int,)),
-            band_flagged=_array(record, "band_flagged", where, grid.shape, (int,)),
-            scl=_array(record, "scl", where, grid.shape, (int,)),
-            green_offset=_get(record, "green_offset", int, where),
-            nir_offset=_get(record, "nir_offset", int, where),
-            quantification=_get(record, "quantification", int, where),
-        )
-    if times["reference"] == times["event"]:
-        raise InputError("Reference and event observations have the same time.")
+        observations[name] = _observation(record, where, grid.shape)
+        declared = f"digital number {record['nodata_dn']}"
+        if manifests["optical"]["missing_value"] != declared:
+            raise InputError(f"'{where}.nodata_dn' does not match the manifest missing value.")
 
-    terrain_reference = manifests["terrain"]["vertical_reference"]
-    if terrain_reference != SYNTHETIC_HEIGHT:
-        raise InputError("Terrain vertical reference is not the synthetic height system.")
     terrain = _array(data["terrain"], "height_m", "terrain", grid.shape, (int, float, type(None)))
     gauge = data["gauge"]
     stages = {name: _stage(gauge, name, times[name]) for name in times}
+    if stages["reference"].day == stages["event"].day:
+        raise InputError("Reference and event observations must be on different days.")
     if stages["event"].zero_reference != SYNTHETIC_HEIGHT:
         raise InputError("Station zero reference is not the synthetic height system.")
     return Scenario(

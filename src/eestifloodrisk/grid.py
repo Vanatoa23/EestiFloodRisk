@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from eestifloodrisk.errors import InputError
 
@@ -37,13 +38,17 @@ class Grid:
         """Return (row, column) of the cell that owns the point."""
         if not (math.isfinite(x) and math.isfinite(y)):
             raise InputError("Location coordinates must be finite numbers.")
-        if not (self.xmin <= x < self.xmax and self.ymin < y <= self.ymax):
+        # Exact arithmetic: rounding could move a point across a cell or grid edge.
+        cell = Fraction(self.cell_m)
+        row = (Fraction(self.ymax) - Fraction(y)) // cell
+        col = (Fraction(x) - Fraction(self.xmin)) // cell
+        if not (0 <= row < self.rows and 0 <= col < self.cols):
             raise InputError(
                 f"Location x={x:g}, y={y:g} is outside the covered area: "
                 f"x from {self.xmin:g} up to but not including {self.xmax:g}, "
                 f"y above {self.ymin:g} up to {self.ymax:g} ({self.crs}, metres)."
             )
-        return int((self.ymax - y) // self.cell_m), int((x - self.xmin) // self.cell_m)
+        return row, col
 
     def cell_bounds(self, row: int, col: int) -> tuple[float, float, float, float]:
         """Return (west, south, east, north)."""

@@ -13,8 +13,8 @@ Location
   Cell              row 2, column 2; 10 m x 10 m
 
 Satellite-style observations
-  Reference date    2001-04-10T09:40:00+00:00: non-water (NDWI -0.50)
-  Event date        2001-05-05T09:40:00+00:00: water (NDWI 0.50)
+  Reference date    2001-04-10T09:40:00+00:00: non-water (NDWI -0.5)
+  Event date        2001-05-05T09:40:00+00:00: water (NDWI 0.5)
 
 Station (Synthetic station, 14.1 m away)
   Reference date    2001-04-10: 180 cm above station zero = 31.57 m LOCAL-
@@ -49,7 +49,7 @@ Map (north up, chosen cell in brackets)
 Coverage and source
   Classified cells  reference 14/16, event 14/16, both 12/16
   Scenario          Synthetic scenario v1: small river, two invented dates
-  Scenario SHA-256  27f95dab5b4f9d10520494a155a076c4e43bbed53af8bee99dec9a18e6
-                    1ce9bd
+  Scenario SHA-256  e7d55bbaae898fd02cdf4e73504f5f0eb6f12d554df673474c9409f27e
+                    7c0082
   Version           software 0.1.0, method 1.0
   Add --format json for full provenance of every dataset.

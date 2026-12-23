@@ -1,4 +1,4 @@
-"""NUM-01 to NUM-06, NUM-10 and NUM-11 of docs/validation.md. Expected values by hand."""
+"""NUM-01 to NUM-06, NUM-10, NUM-11 and NUM-13 of docs/validation.md. Expected values by hand."""
 
 import numpy as np
 import pytest
@@ -63,7 +63,7 @@ def test_undefined_index_is_unknown(green, nir):
 def observation(green_dn, nir_dn, scl, offsets=(-1000, -1000), flagged=None):
     flags = np.zeros_like(scl) if flagged is None else np.array(flagged)
     return Observation.from_digital_numbers(
-        np.array(green_dn), np.array(nir_dn), flags, np.array(scl), *offsets, 10000
+        np.array(green_dn), np.array(nir_dn), flags, np.array(scl), *offsets, 10000, 0, 65535
     )
 
 
@@ -154,7 +154,7 @@ def test_num_10_num_11_and_the_full_comparison_table():
     assert compare(reference, event).tolist() == expected
 
 
-def date_with_unknown(cells, total=20):
+def date_with_unknown(cells, total=100):
     """A one-row date of stable non-water where the listed cells are cloud."""
     scl = [[9 if i in cells else 4 for i in range(total)]]
     return observation([[2000] * total], [[4000] * total], scl)
@@ -163,20 +163,24 @@ def date_with_unknown(cells, total=20):
 @pytest.mark.parametrize(
     ("reference_unknown", "event_unknown", "failures"),
     [
-        pytest.param(range(4), range(4), 0, id="exactly 80 % each and 80 % joint"),
-        pytest.param(range(5), [], 1, id="reference 75 %"),
-        pytest.param([], range(5), 1, id="event 75 %"),
-        pytest.param(range(3), range(3, 6), 0, id="exactly 70 % joint"),
-        pytest.param(range(3), range(3, 7), 1, id="joint 65 %"),
+        pytest.param(range(19), [], 0, id="reference 81 %"),
+        pytest.param(range(20), [], 0, id="reference 80 %"),
+        pytest.param(range(21), [], 1, id="reference 79 %"),
+        pytest.param([], range(19), 0, id="event 81 %"),
+        pytest.param([], range(20), 0, id="event 80 %"),
+        pytest.param([], range(21), 1, id="event 79 %"),
+        pytest.param(range(15), range(15, 29), 0, id="joint 71 %"),
+        pytest.param(range(15), range(15, 30), 0, id="joint 70 %"),
+        pytest.param(range(15), range(15, 31), 1, id="joint 69 %"),
     ],
 )
 def test_coverage_gates_at_their_boundaries(reference_unknown, event_unknown, failures):
     pair = Pair.build(date_with_unknown(reference_unknown), date_with_unknown(event_unknown))
     assert len(pair.gate_failures) == failures
-    category, _ = pair.evidence_at(0, 19)
+    category, _ = pair.evidence_at(0, 99)
     if failures:
         assert (pair.comparison == UNKNOWN).all()
         assert category == "insufficient evidence"
     else:
-        assert pair.comparison[0, 19] == NO_WATER
+        assert pair.comparison[0, 99] == NO_WATER
         assert category == "usable observation"

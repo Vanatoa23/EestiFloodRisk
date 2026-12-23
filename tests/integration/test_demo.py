@@ -130,6 +130,43 @@ def test_missing_terrain_is_reported_not_filled(changed):
     assert "unavailable" in done.stdout
 
 
+@pytest.mark.parametrize(("valid", "available"), [(98, False), (99, True), (100, True)])
+def test_terrain_gate_at_its_boundary(tmp_path, valid, available):
+    scenario = copy.deepcopy(FIXTURE)
+    scenario["grid"].update(rows=10, cols=10, ymax=100)
+    for date in ("reference", "event"):
+        for key, value in {"green_dn": 2000, "nir_dn": 4000, "scl": 4, "band_flagged": 0}.items():
+            scenario["optical"][date][key] = [[value] * 10 for _ in range(10)]
+    heights = [30.5] * valid + [None] * (100 - valid)
+    scenario["terrain"]["height_m"] = [heights[i : i + 10] for i in range(0, 100, 10)]
+    file = tmp_path / "scenario.json"
+    file.write_text(json.dumps(scenario), encoding="utf-8")
+    terrain = result_at(5, 95, "--scenario", file)["terrain"]
+    assert terrain["height_m"] == (30.5 if available else None)
+
+
+def test_declared_nodata_value_is_honoured(tmp_path):
+    scenario = copy.deepcopy(FIXTURE)
+    scenario["optical"]["manifest"]["missing_value"] = "digital number 3100"
+    for date in ("reference", "event"):
+        scenario["optical"][date]["nodata_dn"] = 3100
+    file = tmp_path / "scenario.json"
+    file.write_text(json.dumps(scenario), encoding="utf-8")
+    result = result_at(25, 15, "--scenario", file)  # event green is 3100 here
+    assert result["observations"]["event"]["class"] == "unknown"
+
+
+def test_decimal_quantification_is_accepted(changed):
+    done = changed("optical.event.quantification", 10000.0)
+    assert done.returncode == 0
+    assert "NDWI 0.5)" in done.stdout
+
+
+def test_tiny_overlap_is_not_shown_as_zero(changed):
+    done = changed("building.polygon", [[11, 21], [11.001, 21], [11.001, 22], [11, 22]])
+    assert "less than 0.1 m2 with newly detected" in " ".join(done.stdout.split())
+
+
 def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
     done = changed("gauge.event.zero_verified", False, "--format", "json")
     event = json.loads(done.stdout)["gauge"]["event"]
@@ -151,10 +188,24 @@ def test_unverified_station_zero_refuses_conversion_in_the_output(changed):
         ("gauge.manifest.units", "m", "units"),
         ("terrain.manifest.vertical_reference", "unknown", "vertical reference"),
         ("gauge.zero_reference", "unknown", "zero reference"),
+        ("gauge.manifest.vertical_reference", "EH2000", "gauge vertical reference"),
+        ("grid.cell_m", 8, "must be 10 m"),
+        ("terrain.manifest.native_resolution", "5 m", "resolution"),
+        ("grid.xmin", 10**309, "plausible size"),
+        ("gauge.x", 1e300, "plausible size"),
+        ("terrain.height_m", [[1e300] * 4] * 4, "implausible size"),
+        ("building.polygon", [[0, 0], [10**400, 0], [0, 10]], "plausible size"),
+        ("optical.manifest.missing_value", "digital number 4000", "missing value"),
+        ("optical.event.saturated_dn", None, "saturated_dn"),
+        ("optical.event.processing_baseline", None, "processing_baseline"),
+        ("optical.event.processing_baseline", "03.01", "before 04.00"),
+        ("optical.event.quantification", True, "wrong type"),
         ("optical.event.nir_offset", None, "nir_offset"),
         ("optical.event.band_flagged", None, "band_flagged"),
         ("optical.event.quantification", 0, "quantification"),
         ("optical.event.acquired_at", "2001-05-05T09:40:00", "UTC offset"),
+        ("optical.event.acquired_at", "0001-01-01T00:00:00+14:00", "1970 and 2100"),
+        ("optical.event.acquired_at", "9999-12-31T23:59:59-14:00", "1970 and 2100"),
         ("optical.event.green_dn", [[1, 2]], "4 rows"),
         ("optical.event.scl", [[4, 4, 4, 4]] * 3 + [[4, 4, 4, 12]], "undefined classes"),
         ("gauge.event.date", "2001-05-06", "not the day"),
@@ -171,10 +222,30 @@ def test_invalid_input_stops_with_a_clear_message(changed, path, value, message)
     assert "Traceback" not in done.stderr
 
 
+def test_two_dates_on_one_day_are_rejected(tmp_path):
+    scenario = copy.deepcopy(FIXTURE)
+    scenario["optical"]["event"]["acquired_at"] = "2001-04-10T10:40:00+00:00"
+    scenario["gauge"]["event"]["date"] = "2001-04-10"
+    file = tmp_path / "scenario.json"
+    file.write_text(json.dumps(scenario), encoding="utf-8")
+    done = run("--scenario", file)
+    assert done.returncode == 2
+    assert "different days" in done.stderr
+
+
+def test_overflowing_decimal_in_a_layer_is_rejected(tmp_path):
+    text = json.dumps(FIXTURE).replace("[30.5, 31.5,", "[1e309, 31.5,")
+    assert "1e309" in text
+    (tmp_path / "big.json").write_text(text, encoding="utf-8")
+    assert "implausible size" in run("--scenario", tmp_path / "big.json").stderr
+
+
 def test_location_and_file_problems_are_explained(tmp_path):
     outside = run("--x", 100, "--y", 5)
     assert outside.returncode == 2
     assert "outside the covered area" in outside.stderr
     assert run("--scenario", tmp_path / "none.json").returncode == 2
+    (tmp_path / "long.json").write_text('{"title": ' + "1" * 5000 + "}", encoding="utf-8")
+    assert "not valid JSON" in run("--scenario", tmp_path / "long.json").stderr
     (tmp_path / "bad.json").write_text("{", encoding="utf-8")
     assert "not valid JSON" in run("--scenario", tmp_path / "bad.json").stderr

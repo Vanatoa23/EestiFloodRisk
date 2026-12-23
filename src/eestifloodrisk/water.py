@@ -29,7 +29,6 @@ SCL_MEANING = {
     11: "snow or ice",
 }
 SCL_USABLE = (4, 5, 6)
-DN_NODATA, DN_SATURATED = 0, 65535
 
 
 def ndwi(green: np.ndarray, nir: np.ndarray) -> np.ndarray:
@@ -94,7 +93,9 @@ class Observation:
         scl,
         green_offset: int,
         nir_offset: int,
-        quantification: int,
+        quantification: float,
+        nodata_dn: int,
+        saturated_dn: int,
     ):
         if quantification <= 0:
             raise InputError("Reflectance quantification value must be positive.")
@@ -108,10 +109,10 @@ class Observation:
         undefined = sorted(set(scl.ravel().tolist()) - set(SCL_MEANING))
         if undefined:
             raise InputError(f"Quality layer contains undefined classes: {undefined}.")
-        special = (DN_NODATA, DN_SATURATED)
+        special = (nodata_dn, saturated_dn)
         green = np.where(np.isin(green_dn, special), np.nan, green_dn + float(green_offset))
         nir = np.where(np.isin(nir_dn, special), np.nan, nir_dn + float(nir_offset))
-        saturated = (green_dn == DN_SATURATED) | (nir_dn == DN_SATURATED)
+        saturated = (green_dn == saturated_dn) | (nir_dn == saturated_dn)
         index = ndwi(green, nir)
         usable = np.isin(scl, SCL_USABLE) & (band_flagged == 0)
         water = classify(index, usable)
