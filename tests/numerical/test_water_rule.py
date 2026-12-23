@@ -51,7 +51,7 @@ def test_defined_index(green, nir, expected_index, expected_class):
         pytest.param(0.1, NAN, id="NUM-05 nir missing"),
         pytest.param(float("inf"), 0.1, id="NUM-05 infinite"),
         pytest.param(-0.01, 0.1, id="negative green"),
-        pytest.param(0.1, -0.01, id="negative nir"),
+        pytest.param(0.02, -0.01, id="NUM-13 negative nir"),
     ],
 )
 def test_undefined_index_is_unknown(green, nir):

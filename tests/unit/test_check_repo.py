@@ -25,7 +25,7 @@ def problems(text, name="README.md", mode="100644"):
     [
         "Plain text and [a site](https://example.org/a:b).",
         "[file](docs/validation.md), [part](docs/validation.md#holdouts), [folder](docs)",
-        "[here](#section)",
+        "[here](#section), [root](./)",
     ],
 )
 def test_clean_text_passes(text):
@@ -46,6 +46,7 @@ def test_clean_text_passes(text):
         "ghp_" + "a" * 36,
         "api_key" + " = 'abcdefgh1234'",
         "~" + "/notes/file",
+        SLASH + "Users" + SLASH + "someone",
         "[missing](docs/none.md)",
         '[titled](docs/none.md "Title")',
         "[absolute](/srv/data)",

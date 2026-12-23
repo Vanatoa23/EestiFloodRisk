@@ -1,8 +1,8 @@
 # Data sources and permissions
 
 Checked on 23 December 2026 against the providers' pages. **No external dataset has been
-downloaded, processed or redistributed by this project yet.** Everything currently
-runnable uses invented numbers.
+downloaded, processed or redistributed by this project yet.** No product code
+runs on real data.
 
 ## Inventory
 
@@ -69,9 +69,11 @@ A field that does not apply is recorded as "not applicable" with a reason, not o
 Integrity digests of external source files and the saved catalogue response are kept
 privately with the raw data.
 
-Every published real-data result comes with a public selection record that needs no
-account to read: exact product identifiers and editions, the checksums the provider itself
-publishes, the catalogue query and its date, every acquisition considered, and the reason
-for each exclusion. A reader can repeat the selection from it. What the reader cannot do
+Every completed search for an observation pair has a public selection record that needs no
+account to read, whether or not a pair was found. It holds exact product identifiers and
+editions, the checksums the provider itself publishes, the catalogue query and its date,
+every acquisition considered, the values each condition was judged on, and the reason for
+each exclusion. Where terms do not allow a value to be published, the record says how to
+obtain it from the source. A reader can repeat the selection from it. What the reader cannot do
 is compare their files with this project's own digests, or detect that a provider changed
 a catalogue without notice. That limit is stated with the result.

@@ -27,8 +27,21 @@ jobs:
         with:
           ref: ${{ matrix.revision == 'head' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Show tested commit
-        run: git rev-parse HEAD
+      - name: Confirm the tested commit is the intended one
+        shell: bash
+        env:
+          EXPECTED: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVISION: ${{ matrix.revision }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$REVISION" = head ]; then
+            test -n "$HEAD_SHA"
+            EXPECTED="$HEAD_SHA"
+          fi
+          test -n "$EXPECTED"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          echo "Testing $REVISION: $EXPECTED"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"

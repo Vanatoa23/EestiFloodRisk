@@ -51,8 +51,9 @@ rejected. These checks come before, and in addition to, the coarser quality clas
 below.
 
 Negative reflectance is a legitimate product value over very dark surfaces, but it can
-push the index outside −1 to 1. Rule B0 therefore treats it as unknown. This is a choice,
-and its cost is that some dark water will be lost. Reflectance above 1 is physically
+push the index outside −1 to 1. Rule B0 is therefore defined only for non-negative
+reflectance, and a negative value gives unknown (case NUM-13). This is a deliberate part
+of the rule, and its cost is that some dark water will be lost. Reflectance above 1 is physically
 possible and is kept.
 
 ## Water rule B0
@@ -131,6 +132,9 @@ The conditions are tested in this order, and the first that holds decides.
 
 "Usable" means the observation can be read. It is not a probability or an accuracy
 statement, and no percentage confidence is given.
+
+The alternative thresholds use the same strict comparison (water if NDWI > threshold) on the
+same native grid, and are resampled together with the main class.
 
 ## Gauge
 
