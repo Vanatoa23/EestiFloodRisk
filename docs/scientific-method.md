@@ -136,6 +136,14 @@ statement, and no percentage confidence is given.
 The alternative thresholds use the same strict comparison (water if NDWI > threshold) on the
 same native grid, and are resampled together with the main class.
 
+All threshold comparisons use offset-corrected digital numbers (band value plus its
+offset), before division by the quantification value. NDWI is a ratio, so the result is
+the same in theory, but dividing first adds rounding error: corrected counts of 1100 and
+900 give exactly 0.10, while reflectances of 0.11 and 0.09 give 0.10000000000000002 in
+64-bit arithmetic and would change the category. A value exactly on a threshold is not
+above it. If the two bands ever have different quantification values, this rule does not
+apply and the input is rejected.
+
 ## Gauge
 
 The station value is shown with its date, meaning and distance from the location. It is
