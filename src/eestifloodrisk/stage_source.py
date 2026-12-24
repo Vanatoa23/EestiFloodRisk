@@ -18,6 +18,9 @@ MAX_FILE_BYTES = 2 * MAX_BYTES + 10_000
 FORMAT = "eestifloodrisk-stage-1"
 KEYS = ("format", "series", "first", "last", "url", "retrieved_at", "sha256", "response")
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+HEX_SIZE = re.compile(rb"[0-9A-Fa-f]+")
+HTTP_1_1 = 11
+MALFORMED = "The answer of the source is incomplete or malformed."
 
 
 @dataclass(frozen=True)
@@ -78,22 +81,63 @@ class _NoRedirect(url_request.HTTPRedirectHandler):
         return None  # urllib then reports the redirect as an error
 
 
+def _body(headers, version: int, raw: bytes) -> bytes:
+    if headers.defects or headers.get_unixfrom() or headers.get_payload():
+        raise InputError(MALFORMED)
+    lengths = headers.get_all("Content-Length", [])
+    encodings = headers.get_all("Transfer-Encoding", [])
+    if len(lengths) == 1 and not encodings:
+        # Compared as text, so any number of digits is safe. An empty answer is refused too:
+        # http.client does not tell it from an answer cut inside its headers.
+        if lengths[0].strip(" \t").lstrip("0") != str(len(raw)):
+            raise InputError(MALFORMED)
+        return raw
+    if len(encodings) == 1 and not lengths and version == HTTP_1_1:
+        if encodings[0].strip(" \t").lower() != "chunked":
+            raise InputError(MALFORMED)
+        return _chunks(raw)
+    raise InputError(MALFORMED)
+
+
+def _chunks(raw: bytes) -> bytes:
+    out = bytearray()
+    pos = 0
+    while True:
+        end = raw.find(b"\r\n", pos)
+        if end < 0:
+            raise InputError(MALFORMED)
+        size_text = raw[pos:end]
+        if not HEX_SIZE.fullmatch(size_text):
+            raise InputError(MALFORMED)
+        size = int(size_text, 16)
+        pos = end + 2
+        if size == 0:
+            if raw[pos:] != b"\r\n":
+                raise InputError(MALFORMED)
+            return bytes(out)
+        if len(raw) - pos < size + 2 or raw[pos + size : pos + size + 2] != b"\r\n":
+            raise InputError(MALFORMED)
+        out += raw[pos : pos + size]
+        pos += size + 2
+
+
 def download(url: str) -> bytes:
+    raw = b""
     try:
         with url_request.build_opener(_NoRedirect).open(url, timeout=60) as response:
             status = response.status
-            lengths = response.headers.get_all("Content-Length", [])
-            data = response.read(MAX_BYTES + 1)
+            version = response.version
+            headers = response.headers
+            if status == 200:
+                # response.fp is the raw socket stream; response.read() would decode chunks.
+                raw = response.fp.read(MAX_BYTES + 1)
     except (OSError, http.client.HTTPException, ValueError) as error:
         raise InputError(f"The source could not be read: {error}") from error
     if status != 200:
         raise InputError(f"The source answered with status {status} instead of 200.")
-    if len(data) > MAX_BYTES:
+    if len(raw) > MAX_BYTES:
         raise InputError(f"The source is larger than {MAX_BYTES} bytes.")
-    # urllib does not compare the declared length with what arrived.
-    if any(not re.fullmatch(r"[0-9]{1,18}", n) or int(n) != len(data) for n in lengths):
-        raise InputError("The answer of the source is incomplete.")
-    return data
+    return _body(headers, version, raw)
 
 
 def _unique_keys(pairs):
@@ -161,8 +205,10 @@ def fetch(
         raise InputError(f"The place to save {path} could not be checked: {error}") from error
     moment = now or datetime.now(UTC)
     try:
+        if moment.utcoffset() is None:
+            raise InputError("The retrieval time must carry a UTC offset.")
         retrieved_at = moment.astimezone(UTC).replace(microsecond=0).isoformat()
-    except OverflowError as error:
+    except (NotImplementedError, OverflowError) as error:
         raise InputError("The retrieval time cannot be expressed in UTC.") from error
     try:
         response = download(url).decode("utf-8")

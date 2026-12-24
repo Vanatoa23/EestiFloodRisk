@@ -11,7 +11,7 @@ import json
 import re
 import socket
 import threading
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 
 import pytest
 
@@ -926,9 +926,8 @@ def source():
         thread.join()
 
 
-@pytest.mark.parametrize("path", ["/good", "/no-length"])
-def test_download_returns_the_bytes(source, path):
-    url = f"http://127.0.0.1:{source.server_port}{path}"
+def test_download_returns_the_bytes(source):
+    url = f"http://127.0.0.1:{source.server_port}/good"
     assert stage_source.download(url) == b'[{"parameter": "H"}]'
 
 
@@ -938,6 +937,7 @@ def test_download_returns_the_bytes(source, path):
         ("/cut", "incomplete"),
         ("/two-lengths", "incomplete"),
         ("/odd-length", "incomplete"),
+        ("/no-length", "incomplete"),
         ("/partial", "status 206"),
         ("/gone", "could not be read"),
         ("/moved", "could not be read"),
@@ -1143,3 +1143,114 @@ def test_impossible_retrieval_time_is_refused(tmp_path, now):
     with pytest.raises(InputError, match="retrieval time"):
         fetch_daily(path, now)
     assert not path.exists()
+
+
+GOOD = b'[{"parameter": "H"}]'
+CHUNKED = b"Transfer-Encoding: chunked\r\n"
+
+
+def raw_answer(head, body, version=b"1.1"):
+    """One exact HTTP answer from a local socket, for framing no server library sends."""
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        with listener, listener.accept()[0] as connection:
+            connection.recv(65536)
+            connection.sendall(b"HTTP/" + version + b" 200 OK\r\n" + head + b"\r\n" + body)
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    try:
+        return stage_source.download(f"http://127.0.0.1:{listener.getsockname()[1]}/")
+    finally:
+        thread.join()
+
+
+@pytest.mark.parametrize(
+    ("head", "body"),
+    [
+        (b"Content-Length: 21\r\n", GOOD),
+        (b"Content-Length: 19\r\n", GOOD),
+        (b"Content-Length: +20\r\n", GOOD),
+        (b"Content-Length:\r\n", b""),
+        (b"Content-Length: 0\r\n", b""),
+        (b": x\r\nContent-Length: 20\r\n", GOOD),
+        (b"Content-Length: 20\r\nContent-Length: 20\r\n", GOOD),
+        (b"Content-Length: 20\r\nbad\r\nContent-Length: 1\r\n", GOOD),
+        (b"Content-Length: 20\r\nFrom x\r\n", GOOD),
+        (b"From x\r\nContent-Length: 20\r\n", GOOD),
+        (b"Content-Length: 31\r\n" + CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (CHUNKED + CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (b"Transfer-Encoding: gzip\r\n", b"14\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (CHUNKED, b"-" + b"F" * 25 + b"\r\n[]\r\n0\r\n\r\n"),
+        (CHUNKED, b"F" * 5000 + b"\r\n[]\r\n0\r\n\r\n"),
+        (CHUNKED, b"0x14\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (CHUNKED, b"14;a=b\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (CHUNKED, b"13\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (CHUNKED, b"14\r\n" + GOOD[:9]),
+        (CHUNKED, b"14\r\n" + GOOD),
+        (CHUNKED, b"14\r\n" + GOOD + b"XX0\r\n\r\n"),
+        (CHUNKED, b"14\r\n" + GOOD + b"\r\n"),
+        (CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n"),
+        (CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\nA: b\r\n\r\n"),
+        (CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n\r\n0"),
+    ],
+)
+def test_answers_that_do_not_prove_they_are_complete_are_refused(head, body):
+    with pytest.raises(InputError, match="incomplete or malformed"):
+        raw_answer(head, body)
+
+
+def test_chunks_in_http_1_0_are_refused():
+    with pytest.raises(InputError, match="incomplete or malformed"):
+        raw_answer(CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n\r\n", version=b"1.0")
+
+
+@pytest.mark.parametrize(
+    ("head", "body"),
+    [
+        (b"Content-Length: " + b"0" * 5000 + b"20 \r\n", GOOD),
+        (CHUNKED, b"14\r\n" + GOOD + b"\r\n0\r\n\r\n"),
+        (
+            b"transfer-encoding: Chunked \r\n",
+            b"0A\r\n" + GOOD[:10] + b"\r\na\r\n" + GOOD[10:] + b"\r\n000\r\n\r\n",
+        ),
+    ],
+)
+def test_complete_answers_are_accepted(head, body):
+    assert raw_answer(head, body) == GOOD
+
+
+def test_chunk_marks_count_towards_the_size_limit(monkeypatch):
+    body = b"14\r\n" + GOOD + b"\r\n0\r\n\r\n"
+    monkeypatch.setattr(stage_source, "MAX_BYTES", len(body))
+    assert raw_answer(CHUNKED, body) == GOOD
+    monkeypatch.setattr(stage_source, "MAX_BYTES", len(body) - 1)
+    with pytest.raises(InputError, match="larger"):
+        raw_answer(CHUNKED, body)
+
+
+class NoOffset(tzinfo):
+    def utcoffset(self, _):
+        return None
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        datetime(2026, 12, 24),
+        datetime(1900, 1, 1),
+        datetime.min,
+        datetime.max,
+        datetime(2026, 12, 24, tzinfo=NoOffset()),
+        datetime(2026, 12, 24, tzinfo=tzinfo()),
+    ],
+)
+def test_retrieval_time_without_offset_is_refused_before_the_download(tmp_path, now):
+    calls = []
+    path = tmp_path / "stage.json"
+    with pytest.raises(InputError, match="retrieval time"):
+        stage_source.fetch(
+            "daily", date(2024, 3, 1), date(2024, 3, 2), path, fake_download(b"[]", calls), now
+        )
+    assert not calls and not path.exists()

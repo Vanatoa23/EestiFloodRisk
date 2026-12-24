@@ -39,6 +39,8 @@ What the program does with them:
 - A missing reading is listed as missing. It is never filled in or shown as zero.
 - An `UNCHECKED` value is kept and marked. An `OUTLIER` value is withheld and counted. The
   agency's own CSV download leaves such rows out without saying so.
+- An answer is used only if it proves that it is complete, by one exact length or by complete
+  HTTP chunks. Every other form is refused, even a valid but unusual one.
 - Anything unexpected stops the reading: another station, unit, column or flag, a repeated
   time, or a local time that does not fit Estonian summer time.
 - No height above sea level is given while the station zero is an
@@ -50,7 +52,7 @@ rounding to the centimetre allows. The comparison covers 365 days:
 
 - 121 days from March to June, on which the pattern was found
 - 242 days for which it was then predicted, before their hourly values were fetched
-- 29 February and 30 June, split between two downloads and checked afterwards
+- 29 February and 30 June, partly seen in the first download and so checked separately
 
 31 December was left out, because its last hour belongs to 2025. Days counted in Estonian
 time are further away than 0.5 cm on at least 77 days. This was seen at one station in one
