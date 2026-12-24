@@ -1,0 +1,79 @@
+# Data sources and permissions
+
+Checked on 23 December 2026 against the providers' pages. **No external dataset has been
+downloaded, processed or redistributed by this project yet.** No product code
+runs on real data.
+
+## Inventory
+
+| Layer | Source | Known | Still to verify |
+|---|---|---|---|
+| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Exact field definition, quality flags, ice observations, datum history |
+| Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
+| Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates | Bounded extract method, class definitions, building footprint semantics |
+| Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
+| Radar imagery | Copernicus Sentinel-1 | Later, independent method | Entire processing chain |
+| Hazard maps | Official Estonian flood-hazard maps | External comparison only | Scenario, vintage, reuse terms |
+
+National files, such as the full 5 m terrain model, are out of scope. Only small
+extracts will be requested.
+
+## Permission decisions
+
+Three questions are decided separately for each dataset.
+
+| Dataset | Use locally | Redistribute source data | Publish derived output | Basis |
+|---|---|---|---|---|
+| Topographic database | Yes | Yes, with attribution and licence link | Yes, with attribution and licence link; the licence keeps applying to the provider's data inside a combined product | [Open data licence, 1 January 2025](https://geoportaal.maaruum.ee/opendata-licence) |
+| Elevation data | Yes | Unresolved | Unresolved | The elevation page points to an open data licence, but the licence text defines its object as the topographic database while also giving elevation attribution examples. Scope to be confirmed. |
+| Sentinel-1 and Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
+| River stage, historical daily series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
+| Ice observations | Unresolved | Unresolved | Unresolved | Candidates: station ice observations and the hydrological yearbooks in the same catalogue. Daily coverage of the reach and terms are not verified |
+| Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
+
+"Unresolved" counts as "no". The decision is checked at each step it governs: before
+processing, before source data is shared, and before a derived result is published.
+Unresolved data stays out of this repository. This table is a working
+reading of the terms, not legal advice.
+
+Required notices:
+
+- Land and Spatial Development Board data: licensor, dataset title and data or extraction
+  date, plus the licence link whenever the data or a product containing it is published.
+  The licensor may ask in writing for the source reference to be removed. The project must
+  then remove it from everything it publishes or redistributes.
+- River stage: Estonian Environment Agency, dataset title, extraction date, a link to CC BY
+  4.0 and a note of any changes made.
+- Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
+  Sentinel data [year]" for derived output.
+
+The licence of this repository's own code and fixtures is the owner's decision and has
+not been made. External data is never covered by it.
+
+## Manifest
+
+Every dataset needs a complete manifest before processing. A missing field stops the
+pipeline.
+
+| Group | Fields |
+|---|---|
+| Identity | provider, title, edition, source URL, exact product and file identifiers |
+| Time | retrieval time, observation time, valid range |
+| Space | bounds, native resolution, CRS, vertical reference, transformation |
+| Values | units, quality flags, missing-value convention |
+| Permission | licence URL, attribution, the three decisions above |
+| Processing | retrieval method including the exact query, processing steps, software versions |
+| Status | known limitations, verification status |
+
+A field that does not apply is recorded as "not applicable" with a reason, not omitted.
+Integrity digests of external source files and the saved catalogue response are kept
+privately with the raw data.
+
+Every completed search for an observation pair has a public selection record that needs no
+account to read, whether or not a pair was found. It holds exact product identifiers and
+editions, the checksums the provider itself publishes, the catalogue query and its date,
+every acquisition considered, the values each condition was judged on, and the reason for
+each exclusion. Where terms do not allow a value to be published, the record says how to
+obtain it from the source. A reader can repeat the selection from it. What the reader cannot do
+is compare their files with this project's own digests, or detect that a provider changed
+a catalogue without notice. That limit is stated with the result.

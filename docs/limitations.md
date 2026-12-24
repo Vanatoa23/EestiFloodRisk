@@ -1,0 +1,33 @@
+# Limitations
+
+## Now
+
+- No real observation has been processed. Nothing here describes an actual place.
+- The accuracy of the water rule in Estonia is unknown.
+- No qualifying Sentinel-2 pair for Tartu has been confirmed.
+- The Tartu station zero has an unresolved 1 cm inconsistency.
+- Redistribution terms for elevation data and the source of ice observations are
+  unresolved. Without ice observations no real pair can qualify.
+
+## Of the method, even with real data
+
+- **Not a probability.** Water seen on one date says nothing about how often it occurs.
+- **Timing.** A satellite sees one moment and may miss the peak.
+- **Cloud, snow and ice.** Affected cells are unknown. High water during ice or cloud may
+  leave no usable observation at all.
+- **Vegetation.** Water under trees, reeds or bushes is usually missed.
+- **Towns.** Shadows and dark roofs can look like water, and narrow streets are smaller
+  than a 10 m cell.
+- **Mixed cells.** Banks combine water and land in one value. Small position errors
+  between dates can create false change there.
+- **Quality mask.** The scene classification has its own errors. The rule prefers
+  discarding a valid cell to accepting a bad one.
+- **Gauge.** One station describes its own location, not the whole city.
+- **Buildings.** Overlap is geometry between a footprint and a 10 m cell. It says nothing
+  about water indoors, damage, use or value.
+- **Dates of sources.** Terrain, buildings and imagery come from different years.
+
+## Do not use it for
+
+Emergency decisions, warnings, insurance, property valuation, construction or navigation.
+For warnings, follow the Estonian Environment Agency and the Rescue Board.
