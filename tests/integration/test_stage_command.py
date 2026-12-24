@@ -38,8 +38,8 @@ EXPECTED_DAILY_REPORT = (
     "Station:   Tartu, Emajõgi\n"
     "Series:    Daily mean water level, cm above the station zero\n"
     "Period:    2024-03-01 to 2024-03-02\n"
-    "Day:       Not documented by the agency. In 2024 the daily values equal the "
-    "mean of the hourly values stamped 01:00 to 24:00 UTC\n"
+    "Day:       Not documented by the agency. In 2024 the daily values lie within "
+    "0.5 cm of the mean of the hourly values stamped 01:00 to 24:00 UTC\n"
     "\n"
     "Expected:  2\n"
     "Reported:  2\n"
@@ -179,3 +179,74 @@ def test_missing_file_refused(tmp_path, capsys, fake_source):
 def test_demo_still_works(capsys):
     assert main(["demo"]) == 0
     assert capsys.readouterr().out != ""
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        [],
+        ["fetch"],
+        ["fetch", "daily"],
+        ["fetch", "weekly", "--first", "2024-03-01", "--last", "2024-03-01", "--save", "x"],
+        ["show"],
+        ["show", "x", "--format", "csv"],
+        ["show", "x", "--unknown", "two\nlines"],
+        ["show", "two\nlines.json"],
+    ],
+)
+def test_every_stage_argument_error_is_one_line(capsys, arguments):
+    try:
+        code = main(["stage", *arguments])
+    except SystemExit as stop:
+        code = stop.code
+    shown = capsys.readouterr()
+    assert code == 2
+    assert shown.out == ""
+    assert shown.err.startswith("Cannot give a result. ")
+    assert shown.err.count("\n") == 1
+    assert shown.err.endswith("\n")
+
+
+def test_hourly_report_with_missing_hours(tmp_path, capsys, monkeypatch):
+    def row(hour, value):
+        return {
+            "jaam_kood": 41025,
+            "jaam_nimi": "Tartu",
+            "veekogu_nimi": "Emajõgi",
+            "timeline_ts_utc": f"2024-07-01T{hour:02d}:00:00",
+            "timeline_ts_local": f"2024-07-01T{hour + 3:02d}:00:00",
+            "aegrida_nimi": "WL avg",
+            "vaartus": value,
+        }
+
+    answer = json.dumps([row(0, 101), row(1, None), row(2, 202.5)]).encode()
+    monkeypatch.setattr(
+        "eestifloodrisk.cli.fetch",
+        functools.partial(stage_source.fetch, download=lambda url: answer, now=FIXED_NOW),
+    )
+    path = str(tmp_path / "hourly.json")
+    period = ["--first", "2024-07-01", "--last", "2024-07-01"]
+    assert main(["stage", "fetch", "hourly", *period, "--save", path]) == 0
+    assert capsys.readouterr().out == "Saved 2 of 24 hourly readings.\n"
+    assert main(["stage", "show", path]) == 0
+    report = capsys.readouterr().out
+    assert report.startswith(
+        "OFFICIAL MEASUREMENTS. One river gauge. Not a flood map, a depth or a forecast.\n"
+        "\n"
+        "Station:   Tartu, Emajõgi\n"
+        "Series:    Hourly mean water level, cm above the station zero\n"
+        "Period:    2024-07-01 to 2024-07-01\n"
+        "Day:       UTC calendar day of the time stamp\n"
+        "\n"
+        "Expected:  24\n"
+        "Reported:  2\n"
+        "Unchecked: 0\n"
+        "Withheld:  0\n"
+        "Missing:   22\n"
+        "First missing: 2024-07-01T01:00:00+00:00\n"
+        "\n"
+        "Lowest:    101 cm at 2024-07-01T00:00:00+00:00\n"
+        "Highest:   202.5 cm at 2024-07-01T02:00:00+00:00\n"
+        "\n"
+        "Height above sea level: not given. "
+    )

@@ -20,6 +20,13 @@ def coordinate(text: str):
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
+def _refuse(message) -> int:
+    """One line on stderr, whatever a file name or argument contains."""
+    line = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in str(message))
+    print(f"Cannot give a result. {line}", file=sys.stderr)
+    return 2
+
+
 def _stage(options: argparse.Namespace) -> int:
     try:
         if options.stage_command == "fetch":
@@ -37,8 +44,7 @@ def _stage(options: argparse.Namespace) -> int:
             else:
                 print(render_stage(result), end="")
     except InputError as error:
-        print(f"Cannot give a result. {error}", file=sys.stderr)
-        return 2
+        return _refuse(error)
     return 0
 
 
@@ -66,7 +72,12 @@ def main(argv: list[str] | None = None) -> int:
     stage_show = stage_commands.add_parser("show", help="show a saved file")
     stage_show.add_argument("file", type=Path)
     stage_show.add_argument("--format", choices=("text", "json"), default="text")
-    options = parser.parse_args(argv)
+    for stage_parser in (stage, stage_fetch, stage_show):
+        stage_parser.error = lambda message: sys.exit(_refuse(message))
+    options, unknown = parser.parse_known_args(argv)
+    if unknown:
+        problem = stage.error if options.command == "stage" else parser.error
+        problem(f"unrecognized arguments: {' '.join(unknown)}")
     if hasattr(sys.stdout, "reconfigure"):  # show what a console cannot display as an escape
         sys.stdout.reconfigure(errors="backslashreplace")
     if options.command == "stage":
@@ -74,8 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = build(load(options.scenario), options.x, options.y)
     except InputError as error:
-        print(f"Cannot give a result. {error}", file=sys.stderr)
-        return 2
+        return _refuse(error)
     if options.format == "json":
         print(to_json(result))
     else:

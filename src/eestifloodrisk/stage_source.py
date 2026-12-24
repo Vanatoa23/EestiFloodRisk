@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import re
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -73,20 +74,25 @@ def request_url(series: str, first: date, last: date) -> str:
     raise InputError(f"Unknown series {series!r}; choose one of: {', '.join(SERIES)}.")
 
 
+class _NoRedirect(url_request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None  # urllib then reports the redirect as an error
+
+
 def download(url: str) -> bytes:
     try:
-        with url_request.urlopen(url, timeout=60) as response:
+        with url_request.build_opener(_NoRedirect).open(url, timeout=60) as response:
             status = response.status
-            final = response.geturl()
+            declared = response.headers.get("Content-Length")
             data = response.read(MAX_BYTES + 1)
     except (OSError, http.client.HTTPException, ValueError) as error:
         raise InputError(f"The source could not be read: {error}") from error
     if status != 200:
         raise InputError(f"The source answered with status {status} instead of 200.")
-    if final != url:
-        raise InputError("The source sent the request to another address (a redirect).")
     if len(data) > MAX_BYTES:
         raise InputError(f"The source is larger than {MAX_BYTES} bytes.")
+    if declared is not None and declared.strip() != str(len(data)):  # urllib does not check this
+        raise InputError("The answer of the source is incomplete.")
     return data
 
 
@@ -162,10 +168,17 @@ def fetch(
         "sha256": record.sha256,
         "response": response,
     }
+    text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
     try:
-        with open(path, "x", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+        handle = open(path, "x", encoding="utf-8", newline="\n")
     except OSError as error:
+        raise InputError(f"The file {path} could not be written: {error}") from error
+    try:
+        with handle:
+            handle.write(text)
+    except OSError as error:
+        with suppress(OSError):
+            path.unlink()  # created above, so nothing of the user's is lost
         raise InputError(f"The file {path} could not be written: {error}") from error
     return record
 
@@ -204,8 +217,8 @@ def load_record(path: Path) -> Record:
         raise InputError(
             f"The retrieval time {retrieved_at!r} in {path} is not a real time."
         ) from error
-    if moment.isoformat() != retrieved_at:
-        raise InputError(f"The retrieval time {retrieved_at!r} in {path} does not round-trip.")
+    if moment.microsecond or moment.isoformat() != retrieved_at:
+        raise InputError(f"The retrieval time in {path} is not like 2026-01-31T12:00:00+00:00.")
     if moment.utcoffset() != timedelta(0):
         raise InputError(f"The retrieval time {retrieved_at!r} in {path} is not UTC offset zero.")
     response = payload["response"]

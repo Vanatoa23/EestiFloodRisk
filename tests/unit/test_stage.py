@@ -5,9 +5,11 @@ Every stage value in this module is invented by the test author (for example
 """
 
 import hashlib
-import http.client
+import http.server
 import json
 import re
+import socket
+import threading
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -887,58 +889,75 @@ def test_load_record_retrieved_at_needs_utc_offset(tmp_path, stamp):
         stage_source.load_record(path)
 
 
-class FakeAnswer:
-    def __init__(self, data=b"[]", status=200, url=None):
-        self.data, self.status, self.url = data, status, url
+class Handler(http.server.BaseHTTPRequestHandler):
+    """Local stand-in for the source: each path answers in one way."""
 
-    def __enter__(self):
-        return self
+    def do_GET(self):
+        self.server.seen.append(self.path)
+        body = b'[{"parameter": "H"}]'
+        redirects = {"/moved": "/good", "/loop": "/back", "/back": "/loop"}
+        status = {"/partial": 206, "/gone": 404}.get(self.path, 200)
+        self.send_response(302 if self.path in redirects else status)
+        if self.path in redirects:
+            self.send_header("Location", redirects[self.path])
+            body = b""
+        if self.path != "/no-length":
+            extra = 395 if self.path == "/cut" else 0
+            self.send_header("Content-Length", str(len(body) + extra))
+        self.end_headers()
+        self.wfile.write(body)
 
-    def __exit__(self, *_):
-        return False
-
-    def geturl(self):
-        return self.url
-
-    def read(self, limit):
-        return self.data[:limit]
-
-
-ADDRESS = "https://example.org/a"
-
-
-def answer_with(monkeypatch, answer):
-    def urlopen(url, timeout):
-        assert url == ADDRESS
-        assert timeout == 60
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    monkeypatch.setattr(stage_source.url_request, "urlopen", urlopen)
+    def log_message(self, *_):
+        pass
 
 
-def test_download_returns_the_bytes(monkeypatch):
-    answer_with(monkeypatch, FakeAnswer(b"[1]", url=ADDRESS))
-    assert stage_source.download(ADDRESS) == b"[1]"
+@pytest.fixture
+def source():
+    with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+        server.seen = []
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        yield server
+        server.shutdown()
+        thread.join()
+
+
+@pytest.mark.parametrize("path", ["/good", "/no-length"])
+def test_download_returns_the_bytes(source, path):
+    url = f"http://127.0.0.1:{source.server_port}{path}"
+    assert stage_source.download(url) == b'[{"parameter": "H"}]'
 
 
 @pytest.mark.parametrize(
-    ("answer", "message"),
+    ("path", "message"),
     [
-        (FakeAnswer(status=206, url=ADDRESS), "status 206"),
-        (FakeAnswer(url="https://example.org/b"), "another address"),
-        (FakeAnswer(b"x" * 11, url=ADDRESS), "larger"),
-        (TimeoutError("timed out"), "could not be read"),
-        (http.client.IncompleteRead(b""), "could not be read"),
-        (ValueError("bad"), "could not be read"),
+        ("/cut", "incomplete"),
+        ("/partial", "status 206"),
+        ("/gone", "could not be read"),
+        ("/moved", "could not be read"),
+        ("/loop", "could not be read"),
     ],
 )
-def test_download_problems_are_refused(monkeypatch, answer, message):
-    monkeypatch.setattr(stage_source, "MAX_BYTES", 10)
-    answer_with(monkeypatch, answer)
+def test_download_problems_are_refused(source, path, message):
     with pytest.raises(InputError, match=message):
-        stage_source.download(ADDRESS)
+        stage_source.download(f"http://127.0.0.1:{source.server_port}{path}")
+    assert source.seen == [path]  # a redirect is never followed
+
+
+def test_download_size_limit(source, monkeypatch):
+    url = f"http://127.0.0.1:{source.server_port}/good"
+    monkeypatch.setattr(stage_source, "MAX_BYTES", 20)
+    assert len(stage_source.download(url)) == 20
+    monkeypatch.setattr(stage_source, "MAX_BYTES", 19)
+    with pytest.raises(InputError, match="larger"):
+        stage_source.download(url)
+
+
+def test_unreachable_source_is_refused():
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    with pytest.raises(InputError, match="could not be read"):
+        stage_source.download(f"http://127.0.0.1:{port}/good")
 
 
 def test_overlong_integer_is_refused():
@@ -998,7 +1017,10 @@ def test_half_past_the_hour_is_refused_even_when_both_stamps_agree():
         )
 
 
-@pytest.mark.parametrize(("value", "stage_cm"), [("-5", "-500"), ("50", "5000")])
+@pytest.mark.parametrize(
+    ("value", "stage_cm"),
+    [("-5.0000000001", "-500"), ("50.0000000001", "5000"), ("-5", "-500"), ("50", "5000")],
+)
 def test_daily_range_limits_are_accepted(value, stage_cm):
     rows = [drow("2024-03-01", raw(value))]
     result = stage.normalise(make_record("daily", date(2024, 3, 1), date(2024, 3, 1), rows))
@@ -1010,3 +1032,55 @@ def test_daily_values_outside_the_range_are_refused(value):
     rows = [drow("2024-03-01", raw(value))]
     with pytest.raises(InputError, match="plausible range"):
         stage.normalise(make_record("daily", date(2024, 3, 1), date(2024, 3, 1), rows))
+
+
+@pytest.mark.parametrize("utc", ["9999-12-31T23:00:00", "0001-01-01T00:00:00"])
+def test_extreme_time_stamp_is_refused(utc):
+    row = hrow("2024-03-01T00:00:00", 101, timeline_ts_utc=utc)
+    with pytest.raises(InputError, match="Row 1 is on a day outside"):
+        stage.normalise(make_record("hourly", date(2024, 3, 1), date(2024, 3, 1), [row]))
+
+
+@pytest.mark.parametrize(
+    ("series", "day"), [("daily", date(2025, 1, 1)), ("weekly", date(2024, 1, 1))]
+)
+def test_normalise_itself_checks_year_and_series(series, day):
+    text = rows_text([drow(day.isoformat(), 1.01)])
+    record = stage_source.Record(series, day, day, "", RETRIEVED, "", text)
+    with pytest.raises(InputError, match=r"2023 and 2024|Unknown series"):
+        stage.normalise(record)
+
+
+def test_retrieval_time_has_whole_seconds(tmp_path):
+    path = tmp_path / "stage.json"
+    rows = rows_text(BASE_D).encode("utf-8")
+    period = (date(2024, 3, 1), date(2024, 3, 2))
+    stage_source.fetch("daily", *period, path, download=lambda url: rows, now=FIXED_NOW)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["retrieved_at"] = "2026-12-24T06:33:28.123456+00:00"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(InputError, match="retrieval time"):
+        stage_source.load_record(path)
+
+
+def test_failed_write_leaves_no_file(tmp_path, monkeypatch):
+    path = tmp_path / "stage.json"
+
+    class FullDisk:
+        def __enter__(self):
+            path.write_text("part", encoding="utf-8")
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def write(self, text):
+            raise OSError("disk full")
+
+    monkeypatch.setattr(stage_source, "open", lambda *_, **__: FullDisk(), raising=False)
+    rows = rows_text(BASE_D).encode("utf-8")
+    with pytest.raises(InputError, match="disk full"):
+        stage_source.fetch(
+            "daily", date(2024, 3, 1), date(2024, 3, 2), path, download=lambda url: rows
+        )
+    assert not path.exists()

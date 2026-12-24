@@ -8,7 +8,7 @@ from eestifloodrisk import __version__
 from eestifloodrisk.decimals import parse_decimal, plain
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.manifest import check_manifest
-from eestifloodrisk.stage_source import Record, parse_day, read_json
+from eestifloodrisk.stage_source import Record, parse_day, read_json, request_url
 
 STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}")
 HOURLY_COLUMNS = {
@@ -82,12 +82,12 @@ def _hourly_stage(value: Decimal | None, index: int) -> Decimal | None:
 def _daily_stage(value: Decimal | None, index: int) -> int | None:
     if value is None:
         return None
-    if not -5 <= value <= 50:
-        raise InputError(f"Row {index} is outside the plausible range of -500 to 5000 cm.")
     with localcontext(prec=60):
         cm = (value * 100).to_integral_value()
         if abs(value - cm / 100) > Decimal("1e-9"):
             raise InputError(f"Row {index} is not a whole number of centimetres.")
+    if not -500 <= cm <= 5000:
+        raise InputError(f"Row {index} is outside the plausible range of -500 to 5000 cm.")
     return int(cm)
 
 
@@ -103,13 +103,13 @@ def _hourly_row(row: dict, index: int, first: date, last: date):
     ):
         raise InputError(f"Row {index} does not name Tartu on the Emajõgi with series WL avg.")
     utc = _stamp(row["timeline_ts_utc"], index, "UTC")
+    if not first <= utc.date() <= last:
+        raise InputError(f"Row {index} is on a day outside the requested period.")
     local = _stamp(row["timeline_ts_local"], index, "local")
     if local != utc + timedelta(hours=3 if _summer(utc) else 2):
         raise InputError(
             f"Row {index} has a local time stamp that does not match the UTC stamp and offset."
         )
-    if not first <= utc.date() <= last:
-        raise InputError(f"Row {index} is on a day outside the requested period.")
     value = _value(row["vaartus"], index)
     stage = _hourly_stage(value, index)
     status = "missing" if value is None else "reported"
@@ -215,6 +215,7 @@ def _manifest(record: Record, hourly: bool) -> dict:
 
 
 def normalise(record: Record) -> dict:
+    request_url(record.series, record.first, record.last)  # refuses other series and years
     rows = read_json(record.response, "The response", parse_float=parse_decimal)
     if not isinstance(rows, list):
         raise InputError("The response is not a list of readings.")
@@ -296,8 +297,8 @@ def normalise(record: Record) -> dict:
         "day_definition": (
             "UTC calendar day of the time stamp"
             if hourly
-            else "Not documented by the agency. In 2024 the daily values equal the mean of "
-            "the hourly values stamped 01:00 to 24:00 UTC"
+            else "Not documented by the agency. In 2024 the daily values lie within 0.5 cm "
+            "of the mean of the hourly values stamped 01:00 to 24:00 UTC"
         ),
         "counts": counts,
         "lowest": {"time": lowest[0], "stage_cm": plain(lowest[1])},

@@ -28,7 +28,7 @@ lists both series under CC BY 4.0.
 | Dataset | Hüdroloogiliste seireandmete aegread | Ajaloolised vaatlusandmed |
 | Meaning | Mean of one hour (`WL avg`), defined in the [data description](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik/hudroloogilise-seire-andmestiku-kirjeldus) | Mean of one day, as labelled in the agency's [chart](https://www.ilmateenistus.ee/siseveed/ajaloolised-vaatlusandmed/) |
 | Unit in the source | Centimetres | Metres, to the centimetre |
-| Counted from | Not stated. The station's own zero, because its means match the daily series | The station's own zero |
+| Counted from | Not stated. The station's own zero, inferred from the match with the daily series | The station's own zero |
 | Time | UTC and Estonian time in every row | A date, with no stated day boundary |
 | Quality flags | None. The agency says that checked values replace the first ones after the year ends, but not whether this has happened | `UNCHECKED` and `OUTLIER` |
 | Station in the answer | Yes | No, only in the request |
@@ -44,12 +44,13 @@ What the program does with them:
 - No height above sea level is given while the station zero is an
   [open issue](scientific-method.md#open-issue-tartu-station-zero).
 
-**When a day begins.** The agency does not say. In 2024 the daily value equals the mean of
-the 24 hourly values stamped 01:00 to 24:00 UTC, rounded to the centimetre, on all 365 days
-that were compared (31 December was left out, because its last hour belongs to 2025). The
-pattern was found on March to June and then held on the rest of the year. Days counted in
-Estonian time miss on 77 days or more. This was seen at one station in one year and is not
-an official definition. Which date an image belongs to will be settled before any image is
+**When a day begins.** The agency does not say. In 2024 the daily value was never more than
+0.5 cm away from the mean of the 24 hourly values stamped 01:00 to 24:00 UTC, which is what
+rounding to the centimetre allows. 365 days were compared; 31 December was left out, because
+its last hour belongs to 2025. The pattern was found on March to June (121 days). It was then
+predicted for the other days, and held on all of them. Days counted in Estonian time are
+further away than that on at least 77 days. This was seen at one station in one year and is not an
+official definition. Which date an image belongs to will be settled before any image is
 chosen. Sentinel-2 passes near midday, when both ways of counting give the same date.
 
 ## Permission decisions
