@@ -37,7 +37,9 @@ tolerance is 1e-6 absolute; classes and masks must match exactly.
 | Quality mask takes precedence over a valid index | EF-010 |
 | Saturated band with an otherwise usable quality class is unknown | EF-010 |
 | Nodata preserved through resampling | EF-030 |
-| Pair selection on invented catalogues: ties, missing ice evidence, duplicate editions, no qualifying pair | EF-030 |
+| Pair selection on invented catalogues: ties, missing ice evidence, conflicting ice sources, duplicate editions | EF-030 |
+| No qualifying pair, tested separately for no eligible acquisition and for an event without a reference | EF-030 |
+| Index exactly on −0.10, 0 and +0.10, and one count to either side | EF-010 |
 
 A round trip alone does not prove that the right CRS or axis order was used.
 
@@ -98,8 +100,29 @@ An acquisition in the window is eligible if all of these hold:
    reach, states that the river was free of ice. If there is none, or if any official
    source reports ice there that day, the acquisition is excluded. Water temperature does
    not count: the agency's sensors sit near the river bed and cannot show surface ice.
+   "Official source" means a source on the frozen ice-source list described below, and
+   nothing else.
+
+### Ice-source list
+
+EF-020 must fix this list and publish it before any image is opened. Until it is
+published, no acquisition is eligible and the result is "no qualifying pair". The list
+names:
+
+- each official dataset, bulletin or news archive, with provider and address, and the
+  station or reach it covers
+- the exact query or search words used in each, in Estonian and English
+- one retrieval cutoff date. Records published later are not used
+- how each source writes "ice" and "no ice". Silence is never read as "no ice"
+
+The same list and cutoff apply to every acquisition and every holdout. The selection record
+quotes the entry found, or states that none was found, for each acquisition and source.
+Changing the list needs a new version of this contract and a full repeat of the selection.
 
 ### Selection
+
+If no acquisition is eligible, the result is "no qualifying pair" and the steps below are
+not run.
 
 1. The **event** is the eligible acquisition with the highest stage. Ties go to the
    earliest sensing start.
@@ -146,7 +169,9 @@ are seen.
 
 Minimum for a first quantitative statement: two independent holdout events, 20 spatial
 blocks and 100 independently labelled samples per class. These are minimums and do not
-guarantee statistical adequacy. Neighbouring pixels are not independent samples.
+guarantee statistical adequacy. Neighbouring pixels are not independent samples. Block
+size, block origin and the allocation of samples to blocks and classes are fixed and
+published together with the labelling rule, before any prediction is seen.
 
 Two results are scored separately and never pooled. The primary one is the water class on
 the event date, scored against labels for that date. The secondary one is "newly detected
