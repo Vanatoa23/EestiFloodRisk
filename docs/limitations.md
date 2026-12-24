@@ -7,6 +7,9 @@
   refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.
 - No qualifying Sentinel-2 pair for Tartu has been confirmed.
+- Under the [proposed ice rule](validation.md#proposed-amendment-contract-version-20-not-in-use), no
+  observation pair can be selected yet, because the gauge stage series has not been accepted
+  for use and the list of ice sources is not published.
 - The Tartu station zero has an unresolved 1 cm inconsistency.
 - Redistribution terms for elevation data and the source of ice observations are
   unresolved. Without ice observations no real pair can qualify.
