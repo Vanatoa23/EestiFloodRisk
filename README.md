@@ -4,9 +4,10 @@ An open research project on a narrow question: **at a given place in Estonia, wh
 evidence of surface water did satellites record on a date, how does it differ from a
 reference date, and how far can that evidence be trusted?**
 
-**Status: synthetic demonstration.** The method runs end to end on invented numbers. No
-real observation has been processed and no accuracy has been measured. Do not use this
-repository for safety, insurance or property decisions.
+**Status: early research.** The water method runs end to end on invented numbers only. A
+separate command reads official water levels from one river gauge in Tartu. No satellite
+image has been processed and no accuracy has been measured. Do not use this repository for
+safety, insurance or property decisions.
 
 ## Try it
 
@@ -34,6 +35,23 @@ other outcomes:
 | `eestifloodrisk demo --x 100 --y 5` | Outside the covered area, no result |
 
 Add `--format json` for the full record, including the source details of every dataset.
+
+### Official water levels for Tartu
+
+```text
+mkdir data
+eestifloodrisk stage fetch daily --first 2024-03-01 --last 2024-06-30 --save data/daily.json
+eestifloodrisk stage show data/daily.json
+```
+
+`fetch` needs the internet. It asks the Estonian Environment Agency's public service for the
+levels, checks them and saves the unchanged answer in one file. `show` works offline and
+reports how many readings are present, missing or withheld, the lowest and highest level,
+and the source. Use `hourly` in place of `daily` for hourly means, and `--format json` for
+every reading.
+
+Levels are centimetres above the station's own zero, not above sea level. Only 2023 and 2024
+can be read: later years are kept unseen for testing.
 
 ## What it will and will not say
 

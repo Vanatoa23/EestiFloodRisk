@@ -2,7 +2,11 @@
 
 ## Now
 
-- No real observation has been processed. Nothing here describes an actual place.
+- No satellite image, terrain or building data has been processed. The only real data the
+  program can read is the water level at one station in Tartu.
+- A water level at the station does not show which places were under water.
+- Whether the hourly values of 2023 and 2024 have had the agency's final check is not known.
+- The daily answer does not name the station. The program relies on the address it asked.
 - The demonstration uses a 4 × 4 grid of invented values. It tests the arithmetic and the
   refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.

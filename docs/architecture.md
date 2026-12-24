@@ -69,8 +69,8 @@ request never falls back to synthetic data.
 | EF-070 | Scientific validation report | Holdout evaluation or documented insufficiency |
 | EF-080 | Public research preview | All gates above |
 
-EF-010 is a demonstration on invented numbers. The first result about a real place is
-EF-040.
+EF-010 is a demonstration on invented numbers. The gauge part of EF-020 reads real water
+levels, but the first result about a real location is EF-040.
 
 ## Expansion beyond Tartu
 
