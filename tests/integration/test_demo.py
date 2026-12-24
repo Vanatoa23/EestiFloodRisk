@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from eestifloodrisk.cli import main
 from eestifloodrisk.scenario import load
 
 FIXTURE = json.loads(
@@ -435,6 +436,66 @@ def test_exact_half_goes_up_in_every_part(tmp_path, left, bottom, line):
     file = tmp_path / "half.json"
     file.write_text(text.replace(old, polygon), "utf-8")
     assert line in " ".join(run("--scenario", file).stdout.split())
+
+
+CANDIDATE_AREA = "newly_detected_candidate_overlap_m2"
+SENSITIVE_AREA = "of_which_threshold_sensitive_m2"
+STABLE_AREA = "of_which_not_threshold_sensitive_m2"
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "shown"),
+    [
+        ("0.099999999999999999", 1, "less than 0.1 m2"),
+        ("0.1", 1, "0.1 m2"),
+        ("0.100000000000000001", 1, "0.1 m2"),
+        ("0.149999999999999999", 1, "0.1 m2"),
+        ("0.15", 1, "0.2 m2"),
+        ("0.150000000000000001", 1, "0.2 m2"),
+        ("0.249999999999999999", 1, "0.2 m2"),
+        ("0.25", 1, "0.3 m2"),
+        ("0.250000000000000001", 1, "0.3 m2"),
+        ("9.9949999999999999999", 10, "99.9 m2"),
+        ("9.995", 10, "100.0 m2"),
+        ("9.9950000000000000001", 10, "100.0 m2"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("left", "bottom", "filled"),
+    [
+        pytest.param(10, 20, {CANDIDATE_AREA, STABLE_AREA}, id="usable"),
+        pytest.param(20, 10, {CANDIDATE_AREA, SENSITIVE_AREA}, id="limited"),
+        pytest.param(10, 30, {"unknown_overlap_m2"}, id="unknown"),
+        pytest.param(40, 10, {"outside_coverage_m2"}, id="outside"),
+    ],
+)
+def test_every_area_field_at_every_limit(
+    tmp_path, capsys, left, bottom, filled, width, height, shown
+):
+    """One rectangle inside one cell: its area appears in the filled fields, zero elsewhere."""
+    right, top = left + Decimal(width), bottom + height
+    polygon = f"[[{left},{bottom}],[{right},{bottom}],[{right},{top}],[{left},{top}]]"
+    text = json.dumps(FIXTURE)
+    old = json.dumps(FIXTURE["building"]["polygon"])
+    assert text.count(old) == 1
+    file = tmp_path / "limit.json"
+    file.write_text(text.replace(old, polygon), "utf-8")
+
+    assert main(["demo", "--scenario", str(file), "--format", "json"]) == 0
+    overlap = json.loads(capsys.readouterr().out)["building_overlap"]
+    area = float(Decimal(width) * height)
+    assert overlap == {key: area if key in {"footprint_m2", *filled} else 0.0 for key in overlap}
+    assert all(type(value) is float for value in overlap.values())
+
+    assert main(["demo", "--scenario", str(file)]) == 0
+    line = " ".join(capsys.readouterr().out.split())
+    part = {key: shown if key in filled else "0.0 m2" for key in overlap}
+    assert (
+        f"Footprint {shown} Overlap {part[CANDIDATE_AREA]} with newly detected water candidates: "
+        f"{part[STABLE_AREA]} usable evidence, {part[SENSITIVE_AREA]} limited evidence "
+        f"Unknown {part['unknown_overlap_m2']} over cells without evidence "
+        f"Not covered {part['outside_coverage_m2']} outside the grid"
+    ) in line
 
 
 def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):
