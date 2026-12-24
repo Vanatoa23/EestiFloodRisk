@@ -119,6 +119,10 @@ def overlap(ring: list[Point], grid: Grid, comparison: np.ndarray, sensitive: np
         "footprint_m2": float(total),
         "newly_detected_candidate_overlap_m2": float(areas["candidate"]),
         "of_which_threshold_sensitive_m2": float(areas["candidate_threshold_sensitive"]),
+        # Reported separately so a very small stable part is not lost inside a large sum.
+        "of_which_not_threshold_sensitive_m2": float(
+            areas["candidate"] - areas["candidate_threshold_sensitive"]
+        ),
         "unknown_overlap_m2": float(areas["unknown"]),
         "outside_coverage_m2": float(total - areas["covered"]),
     }

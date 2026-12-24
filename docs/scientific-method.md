@@ -165,8 +165,12 @@ gauge-relative until the station's datum history is confirmed.
 
 Overlap is the area shared by a building polygon and candidate cells. Touching an edge
 gives zero area and is not overlap. Overlap with unknown cells is reported separately.
-Overlap does not show that a building was flooded, entered by water, occupied, equipped
-or damaged.
+Overlap areas are calculated exactly and written as ordinary 64-bit numbers. For areas
+up to 10 km² the written value is within 10⁻⁹ m² of the exact one. The limited-evidence
+part and the remaining part are written separately so that a very small part is not lost
+inside a large one. This tolerance covers arithmetic only and says nothing about how
+accurately a building or water edge is mapped. Overlap does not show that a building
+was flooded, entered by water, occupied, equipped or damaged.
 
 ## Wording the project does not use
 

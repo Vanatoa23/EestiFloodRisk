@@ -30,6 +30,7 @@ tolerance is 1e-6 absolute; classes and masks must match exactly.
 |---|---|
 | Cell edges, half-cell offsets and grid corners | EF-010 |
 | Polygon overlap against hand-computed areas; invalid polygons rejected | EF-010 |
+| Written overlap areas within 10⁻⁹ m² of exact areas; a tiny part next to a large one stays visible | EF-010 |
 | CRS mismatch and unknown vertical reference rejected | EF-010 |
 | WGS 84 to EPSG:3301 against independent control points; round trip under 0.10 m | EF-020 |
 | Swapped easting/northing and longitude/latitude rejected | EF-020 |

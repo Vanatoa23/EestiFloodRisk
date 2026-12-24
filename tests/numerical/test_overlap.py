@@ -1,6 +1,8 @@
 """NUM-09 and NUM-12 of docs/validation.md, and areas worked out by hand."""
 
+import math
 from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -19,11 +21,18 @@ STABLE = np.zeros((4, 4), dtype=bool)
 
 def areas(vertices, comparison=BLOCK, sensitive=STABLE):
     result = overlap(parse_polygon(vertices), GRID, comparison, sensitive)
-    return tuple(result.values())  # footprint, candidate, sensitive, unknown, outside
+    return (
+        result["footprint_m2"],
+        result["newly_detected_candidate_overlap_m2"],
+        result["of_which_threshold_sensitive_m2"],
+        result["of_which_not_threshold_sensitive_m2"],
+        result["unknown_overlap_m2"],
+        result["outside_coverage_m2"],
+    )
 
 
 def test_num_09_four_cells_are_400_square_metres():
-    assert areas([[0, 0], [40, 0], [40, 40], [0, 40]]) == (1600, 400, 0, 0, 0)
+    assert areas([[0, 0], [40, 0], [40, 40], [0, 40]]) == (1600, 400, 0, 400, 0, 0)
 
 
 @pytest.mark.parametrize(
@@ -35,7 +44,49 @@ def test_num_09_four_cells_are_400_square_metres():
     ],
 )
 def test_num_12_contact_without_area_is_zero(vertices):
-    assert areas(vertices)[1] == 0
+    _, candidate, sensitive, not_sensitive, _, _ = areas(vertices)
+    assert candidate == 0
+    assert sensitive == 0
+    assert not_sensitive == 0
+
+
+def test_mixed_area_keeps_the_tiny_stable_part_visible():
+    sensitive = STABLE.copy()
+    sensitive[2, 2] = True  # x 20 to 30, y 10 to 20
+    edge = Decimal("19.9999999999999999")
+    vertices = [[edge, 10], [30, 10], [30, 20], [edge, 20]]
+    _, candidate, sensitive_area, not_sensitive, _, _ = areas(vertices, sensitive=sensitive)
+    assert sensitive_area == 100
+    assert not_sensitive == pytest.approx(1e-15, rel=1e-9, abs=0)
+    assert not_sensitive > 0
+    assert candidate == pytest.approx(100, abs=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        pytest.param("10.1", "10.1", id="10.1x10.1"),
+        pytest.param("29.7", "12.3456789", id="29.7x12.3456789"),
+        pytest.param("12.3456789", "29.7", id="12.3456789x29.7"),
+    ],
+)
+def test_reported_areas_match_exact_fraction_areas(width, height):
+    width = Decimal(width)
+    height = Decimal(height)
+    x0, y0 = Decimal("5.5"), Decimal("8.25")
+    vertices = [[x0, y0], [x0 + width, y0], [x0 + width, y0 + height], [x0, y0 + height]]
+    exact_footprint = Fraction(width) * Fraction(height)
+    # Candidate block covers x 10..30, y 10..30.
+    overlap_x = min(Fraction(x0 + width), 30) - max(Fraction(x0), 10)
+    overlap_y = min(Fraction(y0 + height), 30) - max(Fraction(y0), 10)
+    exact_candidate = max(overlap_x, 0) * max(overlap_y, 0)
+    footprint, candidate, sensitive_area, not_sensitive, unknown, outside = areas(vertices)
+    assert footprint == pytest.approx(float(exact_footprint), abs=1e-9)
+    assert candidate == pytest.approx(float(exact_candidate), abs=1e-9)
+    assert sensitive_area == 0
+    assert not_sensitive == pytest.approx(float(exact_candidate), abs=1e-9)
+    assert unknown == 0
+    assert outside == 0  # these rectangles stay inside the 40 m grid
 
 
 @pytest.mark.parametrize(
@@ -59,6 +110,9 @@ def test_partial_overlap_in_both_vertex_orders(vertices, footprint, candidate):
         result = areas(order)
         assert result[0] == footprint
         assert result[1] == candidate
+        for value in result:
+            assert math.isfinite(value)
+            assert value >= 0
 
 
 def test_unknown_sensitive_and_outside_areas_are_reported_separately():
@@ -70,6 +124,7 @@ def test_unknown_sensitive_and_outside_areas_are_reported_separately():
         1000,
         300,
         100,
+        200,
         100,
         200,
     )

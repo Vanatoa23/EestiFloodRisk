@@ -92,6 +92,7 @@ def test_context_overlap_and_provenance():
         "footprint_m2": 200.0,
         "newly_detected_candidate_overlap_m2": 150.0,
         "of_which_threshold_sensitive_m2": 100.0,
+        "of_which_not_threshold_sensitive_m2": 50.0,
         "unknown_overlap_m2": 0.0,
         "outside_coverage_m2": 0.0,
     }
@@ -348,7 +349,26 @@ def test_very_narrow_footprint_keeps_its_area(tmp_path):
     file = tmp_path / "narrow.json"
     file.write_text(text.replace(old, f"[[{left},21],[20,21],[20,22],[{left},22]]"), "utf-8")
     overlap = result_at(15, 25, "--scenario", file)["building_overlap"]
-    assert overlap["newly_detected_candidate_overlap_m2"] == pytest.approx(1e-15, rel=1e-9)
+    assert overlap["newly_detected_candidate_overlap_m2"] == pytest.approx(1e-15, rel=1e-9, abs=0)
+
+
+def test_stable_part_of_a_mostly_sensitive_overlap_is_not_lost(tmp_path):
+    text = json.dumps(FIXTURE)
+    old = json.dumps(FIXTURE["building"]["polygon"])
+    left = "19.9999999999999999"
+    polygon = f"[[{left},10],[30,10],[30,20],[{left},20]]"
+    assert text.count(old) == 1
+    file = tmp_path / "wide.json"
+    file.write_text(text.replace(old, polygon), "utf-8")
+    first = run("--x", 15, "--y", 25, "--format", "json", "--scenario", file)
+    second = run("--x", 15, "--y", 25, "--format", "json", "--scenario", file)
+    assert first.returncode == 0, first.stderr
+    assert first.stdout == second.stdout
+    overlap = json.loads(first.stdout)["building_overlap"]
+    assert overlap["of_which_threshold_sensitive_m2"] == 100.0
+    stable = overlap["of_which_not_threshold_sensitive_m2"]
+    assert stable > 0
+    assert stable == pytest.approx(1e-15, rel=1e-9, abs=0)
 
 
 def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):
@@ -359,7 +379,9 @@ def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):
     file = tmp_path / "scenario.json"
     file.write_text(json.dumps(scenario), encoding="utf-8")
     assert "NDWI 0.1000005)" in run("--scenario", file).stdout
-    assert result_at(15, 25, "--scenario", file)["observations"]["event"]["ndwi"] > 0.1
+    result = result_at(15, 25, "--scenario", file)
+    assert result["observations"]["event"]["ndwi"] == pytest.approx(22001 / 220009, abs=1e-12)
+    assert result["observations"]["event"]["ndwi"] > 0.1
 
 
 def test_measurements_are_shown_without_rounding(changed):
