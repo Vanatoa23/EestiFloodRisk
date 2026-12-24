@@ -213,10 +213,11 @@ Eligible means five passes.
 
 ### Results of the search
 
-Exactly three results are possible: "not run", "no qualifying pair", "pair". No rule is
-relaxed after results are seen. The record also lists every excluded acquisition whose stage
-is higher than that of the event, or every excluded one with a stage if there is no event,
-with the reasons, because a higher water level may have been missed.
+Exactly three results are possible: "not run", "no qualifying pair", "pair". If the event
+has no reference, the result is "no qualifying pair" and the record still names that event.
+No rule is relaxed after results are seen. The record also lists every excluded acquisition
+whose stage is higher than that of the event, or every excluded one with a stage if there
+is no event, with the reasons, because a higher water level may have been missed.
 
 ### Seasonal dates
 
