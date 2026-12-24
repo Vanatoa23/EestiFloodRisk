@@ -1,0 +1,301 @@
+{
+  "title": "Synthetic scenario v1: small river, two invented dates",
+  "grid": {
+    "crs": "LOCAL-SYNTHETIC",
+    "xmin": 0,
+    "ymax": 40,
+    "cell_m": 10,
+    "rows": 4,
+    "cols": 4
+  },
+  "optical": {
+    "manifest": {
+      "data_kind": "synthetic",
+      "provider": "EestiFloodRisk project",
+      "title": "Synthetic two-band reflectance pair",
+      "edition": "synthetic_v1",
+      "identifiers": "synthetic_v1.json",
+      "source_url": {
+        "not_applicable": "invented for this repository"
+      },
+      "retrieved_at": {
+        "not_applicable": "not retrieved from anywhere"
+      },
+      "observed_at": "2001-04-10T09:40:00+00:00 and 2001-05-05T09:40:00+00:00",
+      "valid_range": "only within this scenario",
+      "bounds": "x 0 to 40, y 0 to 40",
+      "native_resolution": "10 m",
+      "crs": "LOCAL-SYNTHETIC",
+      "vertical_reference": {
+        "not_applicable": "not a height"
+      },
+      "transformation": {
+        "not_applicable": "already on the analysis grid"
+      },
+      "units": "DN",
+      "quality_flags": "Sentinel-2 style scene classification",
+      "missing_value": "digital number 0",
+      "licence_url": {
+        "not_applicable": "project-owned; repository licence not chosen yet"
+      },
+      "attribution": "EestiFloodRisk synthetic fixture",
+      "permissions": {
+        "use_locally": true,
+        "redistribute_source": true,
+        "publish_derived": true
+      },
+      "retrieval_method": {
+        "not_applicable": "written by hand"
+      },
+      "processing_steps": "none",
+      "software_versions": {
+        "not_applicable": "no software produced the values"
+      },
+      "limitations": "Invented values; supports no conclusion about any real place",
+      "verification_status": "values chosen to give hand-checkable results"
+    },
+    "reference": {
+      "acquired_at": "2001-04-10T09:40:00+00:00",
+      "processing_baseline": "04.00",
+      "nodata_dn": 0,
+      "saturated_dn": 65535,
+      "green_offset": -1000,
+      "nir_offset": -1000,
+      "quantification": 10000,
+      "green_dn": [
+        [4000, 2000, 2000, 2000],
+        [4000, 2000, 2000, 2000],
+        [4000, 2000, 2000, 2000],
+        [4000, 2000, 4000, 0]
+      ],
+      "nir_dn": [
+        [2000, 4000, 4000, 4000],
+        [2000, 4000, 4000, 4000],
+        [2000, 4000, 4000, 4000],
+        [2000, 4000, 2000, 0]
+      ],
+      "green_flagged": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      "nir_flagged": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      "scl": [
+        [6, 4, 4, 9],
+        [6, 4, 4, 4],
+        [6, 4, 4, 4],
+        [6, 4, 6, 4]
+      ]
+    },
+    "event": {
+      "acquired_at": "2001-05-05T09:40:00+00:00",
+      "processing_baseline": "04.00",
+      "nodata_dn": 0,
+      "saturated_dn": 65535,
+      "green_offset": -1000,
+      "nir_offset": -1000,
+      "quantification": 10000,
+      "green_dn": [
+        [4000, 2000, 2000, 2000],
+        [4000, 4000, 4000, 3000],
+        [4000, 4000, 3100, 2000],
+        [4000, 1000, 2000, 2000]
+      ],
+      "nir_dn": [
+        [2000, 4000, 4000, 4000],
+        [2000, 2000, 2000, 3000],
+        [2000, 2000, 2900, 4000],
+        [2000, 1000, 4000, 4000]
+      ],
+      "green_flagged": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      "nir_flagged": [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      "scl": [
+        [6, 3, 4, 4],
+        [6, 6, 6, 4],
+        [6, 6, 6, 4],
+        [6, 4, 4, 4]
+      ]
+    }
+  },
+  "gauge": {
+    "manifest": {
+      "data_kind": "synthetic",
+      "provider": "EestiFloodRisk project",
+      "title": "Synthetic station stage",
+      "edition": "synthetic_v1",
+      "identifiers": "synthetic_v1.json",
+      "source_url": {
+        "not_applicable": "invented for this repository"
+      },
+      "retrieved_at": {
+        "not_applicable": "not retrieved from anywhere"
+      },
+      "observed_at": "2001-04-10 and 2001-05-05",
+      "valid_range": "only within this scenario",
+      "bounds": "x 0 to 40, y 0 to 40",
+      "native_resolution": "one station",
+      "crs": "LOCAL-SYNTHETIC",
+      "vertical_reference": "LOCAL-SYNTHETIC-HEIGHT",
+      "transformation": {
+        "not_applicable": "already on the analysis grid"
+      },
+      "units": "cm",
+      "quality_flags": "none",
+      "missing_value": "no missing values",
+      "licence_url": {
+        "not_applicable": "project-owned; repository licence not chosen yet"
+      },
+      "attribution": "EestiFloodRisk synthetic fixture",
+      "permissions": {
+        "use_locally": true,
+        "redistribute_source": true,
+        "publish_derived": true
+      },
+      "retrieval_method": {
+        "not_applicable": "written by hand"
+      },
+      "processing_steps": "none",
+      "software_versions": {
+        "not_applicable": "no software produced the values"
+      },
+      "limitations": "Invented values; supports no conclusion about any real place",
+      "verification_status": "values chosen to give hand-checkable results"
+    },
+    "station": "Synthetic station",
+    "x": 5,
+    "y": 35,
+    "zero_m": 29.77,
+    "zero_reference": "LOCAL-SYNTHETIC-HEIGHT",
+    "meaning": "Invented daily mean stage.",
+    "day_utc_offset_hours": 3,
+    "reference": {
+      "date": "2001-04-10",
+      "stage_cm": 180,
+      "zero_verified": true
+    },
+    "event": {
+      "date": "2001-05-05",
+      "stage_cm": 243,
+      "zero_verified": true
+    }
+  },
+  "terrain": {
+    "manifest": {
+      "data_kind": "synthetic",
+      "provider": "EestiFloodRisk project",
+      "title": "Synthetic ground height",
+      "edition": "synthetic_v1",
+      "identifiers": "synthetic_v1.json",
+      "source_url": {
+        "not_applicable": "invented for this repository"
+      },
+      "retrieved_at": {
+        "not_applicable": "not retrieved from anywhere"
+      },
+      "observed_at": "undated",
+      "valid_range": "only within this scenario",
+      "bounds": "x 0 to 40, y 0 to 40",
+      "native_resolution": "10 m",
+      "crs": "LOCAL-SYNTHETIC",
+      "vertical_reference": "LOCAL-SYNTHETIC-HEIGHT",
+      "transformation": {
+        "not_applicable": "already on the analysis grid"
+      },
+      "units": "m",
+      "quality_flags": "none",
+      "missing_value": "null",
+      "licence_url": {
+        "not_applicable": "project-owned; repository licence not chosen yet"
+      },
+      "attribution": "EestiFloodRisk synthetic fixture",
+      "permissions": {
+        "use_locally": true,
+        "redistribute_source": true,
+        "publish_derived": true
+      },
+      "retrieval_method": {
+        "not_applicable": "written by hand"
+      },
+      "processing_steps": "none",
+      "software_versions": {
+        "not_applicable": "no software produced the values"
+      },
+      "limitations": "Invented values; supports no conclusion about any real place",
+      "verification_status": "values chosen to give hand-checkable results"
+    },
+    "height_m": [
+      [30.5, 31.5, 32.5, 33.5],
+      [30.4, 31.2, 32.0, 33.0],
+      [30.3, 31.0, 31.8, 32.8],
+      [30.2, 30.9, 31.5, 32.5]
+    ]
+  },
+  "building": {
+    "manifest": {
+      "data_kind": "synthetic",
+      "provider": "EestiFloodRisk project",
+      "title": "Synthetic building footprint",
+      "edition": "synthetic_v1",
+      "identifiers": "synthetic_v1.json",
+      "source_url": {
+        "not_applicable": "invented for this repository"
+      },
+      "retrieved_at": {
+        "not_applicable": "not retrieved from anywhere"
+      },
+      "observed_at": "undated",
+      "valid_range": "only within this scenario",
+      "bounds": "x 0 to 40, y 0 to 40",
+      "native_resolution": "vector",
+      "crs": "LOCAL-SYNTHETIC",
+      "vertical_reference": {
+        "not_applicable": "footprint has no height"
+      },
+      "transformation": {
+        "not_applicable": "already on the analysis grid"
+      },
+      "units": "m",
+      "quality_flags": "none",
+      "missing_value": "no missing values",
+      "licence_url": {
+        "not_applicable": "project-owned; repository licence not chosen yet"
+      },
+      "attribution": "EestiFloodRisk synthetic fixture",
+      "permissions": {
+        "use_locally": true,
+        "redistribute_source": true,
+        "publish_derived": true
+      },
+      "retrieval_method": {
+        "not_applicable": "written by hand"
+      },
+      "processing_steps": "none",
+      "software_versions": {
+        "not_applicable": "no software produced the values"
+      },
+      "limitations": "Invented values; supports no conclusion about any real place",
+      "verification_status": "values chosen to give hand-checkable results"
+    },
+    "polygon": [
+      [20, 10],
+      [40, 10],
+      [20, 30]
+    ]
+  }
+}

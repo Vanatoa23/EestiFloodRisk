@@ -3,6 +3,8 @@
 ## Now
 
 - No real observation has been processed. Nothing here describes an actual place.
+- The demonstration uses a 4 × 4 grid of invented values. It tests the arithmetic and the
+  refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.
 - No qualifying Sentinel-2 pair for Tartu has been confirmed.
 - The Tartu station zero has an unresolved 1 cm inconsistency.

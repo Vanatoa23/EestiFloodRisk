@@ -30,6 +30,8 @@ tolerance is 1e-6 absolute; classes and masks must match exactly.
 |---|---|
 | Cell edges, half-cell offsets and grid corners | EF-010 |
 | Polygon overlap against hand-computed areas; invalid polygons rejected | EF-010 |
+| Overlap areas in JSON within 10⁻⁹ m² of exact areas; a tiny part next to a large one stays visible in JSON and text | EF-010 |
+| Exact boundary areas (0.1, 0.15, 0.25 m² and one step either side) follow the frozen text rule | EF-010 |
 | CRS mismatch and unknown vertical reference rejected | EF-010 |
 | WGS 84 to EPSG:3301 against independent control points; round trip under 0.10 m | EF-020 |
 | Swapped easting/northing and longitude/latitude rejected | EF-020 |
@@ -197,6 +199,6 @@ accuracy claim.
 - Same inputs and locked environment give identical classes, masks and report text.
 - Mandatory tests need no network and no credentials.
 - CI tests the exact commit under review, and separately its merge with the main branch.
-- A passing CI run shows only that the checks it lists have passed. At this stage those
-  are file hygiene checks. Later milestones add the numerical and spatial cases above. No
+- A passing CI run shows only that the checks it lists have passed. From
+  EF-010 those are the cases above marked EF-010 and the numerical cases, on invented data. No
   CI result shows that the method maps floods correctly.

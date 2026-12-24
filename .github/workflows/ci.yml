@@ -9,15 +9,19 @@ permissions:
   contents: read
 
 jobs:
-  repository:
+  test:
     # "head" is the exact commit under review; "integration" is its merge with the base.
-    name: repository (${{ matrix.revision }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    name: test (${{ matrix.revision }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, windows-2025]
         revision: ${{ fromJSON(github.event_name == 'pull_request' && '["head", "integration"]' || '["head"]') }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,3 +47,20 @@ jobs:
           python-version: "3.12"
       - name: Check files, links and private data patterns
         run: python tools/check_repo.py
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --only-binary :all: --require-hashes -r requirements.lock
+      - name: Install this package
+        run: python -m pip install --no-deps --no-build-isolation .
+      - name: Unit tests
+        run: python -m pytest -q tests/unit
+      - name: Numerical tests
+        run: python -m pytest -q tests/numerical
+      - name: Integration tests
+        run: python -m pytest -q tests/integration
+      - name: Lint
+        run: python -m ruff check .
+      - name: Format
+        run: python -m ruff format --check .
+      - name: Run the documented command
+        run: eestifloodrisk demo
