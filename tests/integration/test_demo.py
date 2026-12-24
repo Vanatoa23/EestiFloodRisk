@@ -4,6 +4,7 @@ import copy
 import json
 import subprocess
 import sys
+from decimal import Decimal
 from importlib.resources import files
 from pathlib import Path
 
@@ -383,6 +384,57 @@ def test_text_rounds_areas_and_json_keeps_them(changed):
     ]
     assert areas["footprint_m2"] == pytest.approx(1.234, abs=1e-9)
     assert areas["newly_detected_candidate_overlap_m2"] == pytest.approx(1.234, abs=1e-9)
+
+
+@pytest.mark.parametrize(
+    "width,expected",
+    [
+        ("0.000000000000000001", "less than 0.1 m2"),
+        ("0.099999999999999999", "less than 0.1 m2"),
+        ("0.1", "0.1 m2"),
+        ("0.100000000000000001", "0.1 m2"),
+        ("0.149999999999999999", "0.1 m2"),
+        ("0.15", "0.2 m2"),
+        ("0.150000000000000001", "0.2 m2"),
+        ("0.249999999999999999", "0.2 m2"),
+        ("0.25", "0.3 m2"),
+    ],
+)
+def test_boundary_table_exact_areas(tmp_path, width, expected):
+    text = json.dumps(FIXTURE)
+    old = json.dumps(FIXTURE["building"]["polygon"])
+    right = format(Decimal(11) + Decimal(width), "f")
+    polygon = f"[[11,21],[{right},21],[{right},22],[11,22]]"
+    assert text.count(old) == 1
+    file = tmp_path / "boundary.json"
+    file.write_text(text.replace(old, polygon), "utf-8")
+    report = " ".join(run("--scenario", file).stdout.split())
+    assert f"Footprint {expected}" in report
+    assert f"Overlap {expected} with newly detected" in report
+    assert f"{expected} usable evidence, 0.0 m2 limited evidence" in report
+    overlap = json.loads(run("--scenario", file, "--format", "json").stdout)["building_overlap"]
+    assert all(type(value) is float for value in overlap.values())
+    assert overlap["footprint_m2"] == float(Decimal(width))
+
+
+@pytest.mark.parametrize(
+    ("left", "bottom", "line"),
+    [
+        pytest.param(21, 11, "0.0 m2 usable evidence, 0.2 m2 limited evidence", id="limited"),
+        pytest.param(11, 31, "Unknown 0.2 m2 over cells", id="unknown"),
+        pytest.param(41, 11, "Not covered 0.2 m2 outside", id="outside"),
+    ],
+)
+def test_exact_half_goes_up_in_every_part(tmp_path, left, bottom, line):
+    text = json.dumps(FIXTURE)
+    old = json.dumps(FIXTURE["building"]["polygon"])
+    top = bottom + 1
+    # 0.15 m by 1 m; as a 64-bit number 0.15 lies just below the exact half.
+    polygon = f"[[{left},{bottom}],[{left}.15,{bottom}],[{left}.15,{top}],[{left},{top}]]"
+    assert text.count(old) == 1
+    file = tmp_path / "half.json"
+    file.write_text(text.replace(old, polygon), "utf-8")
+    assert line in " ".join(run("--scenario", file).stdout.split())
 
 
 def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):

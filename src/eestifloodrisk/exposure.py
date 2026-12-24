@@ -95,7 +95,9 @@ def _clip(ring: list[Point], axis: int, limit: Fraction, keep_above: bool) -> li
 def overlap(ring: list[Point], grid: Grid, comparison: np.ndarray, sensitive: np.ndarray) -> dict:
     """Split the footprint area by what is known about the cells beneath it."""
     total = abs(_doubled_area(ring)) / 2
-    areas = dict.fromkeys(("candidate", "candidate_threshold_sensitive", "unknown", "covered"), 0)
+    areas = dict.fromkeys(
+        ("candidate", "candidate_threshold_sensitive", "unknown", "covered"), Fraction(0)
+    )
     for row in range(grid.rows):
         for col in range(grid.cols):
             west, south, east, north = map(Fraction, grid.cell_bounds(row, col))
@@ -116,13 +118,13 @@ def overlap(ring: list[Point], grid: Grid, comparison: np.ndarray, sensitive: np
                 if sensitive[row, col]:
                     areas["candidate_threshold_sensitive"] += area
     return {
-        "footprint_m2": float(total),
-        "newly_detected_candidate_overlap_m2": float(areas["candidate"]),
-        "of_which_threshold_sensitive_m2": float(areas["candidate_threshold_sensitive"]),
+        "footprint_m2": total,
+        "newly_detected_candidate_overlap_m2": areas["candidate"],
+        "of_which_threshold_sensitive_m2": areas["candidate_threshold_sensitive"],
         # Reported separately so a very small stable part is not lost inside a large sum.
-        "of_which_not_threshold_sensitive_m2": float(
+        "of_which_not_threshold_sensitive_m2": (
             areas["candidate"] - areas["candidate_threshold_sensitive"]
         ),
-        "unknown_overlap_m2": float(areas["unknown"]),
-        "outside_coverage_m2": float(total - areas["covered"]),
+        "unknown_overlap_m2": areas["unknown"],
+        "outside_coverage_m2": total - areas["covered"],
     }

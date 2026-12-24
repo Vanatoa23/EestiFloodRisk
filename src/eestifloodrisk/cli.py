@@ -1,12 +1,11 @@
 import argparse
-import json
 import sys
 from pathlib import Path
 
 from eestifloodrisk import __version__
 from eestifloodrisk.decimals import parse_decimal
 from eestifloodrisk.errors import InputError
-from eestifloodrisk.report import build, render
+from eestifloodrisk.report import build, render, to_json
 from eestifloodrisk.scenario import load
 
 
@@ -40,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Cannot give a result. {error}", file=sys.stderr)
         return 2
     if options.format == "json":
-        print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
+        print(to_json(result))
     else:
         print(render(result), end="")
     return 0

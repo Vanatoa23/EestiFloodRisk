@@ -50,6 +50,17 @@ def test_num_12_contact_without_area_is_zero(vertices):
     assert not_sensitive == 0
 
 
+def test_overlap_returns_exact_fractions():
+    result = overlap(parse_polygon([[0, 0], [40, 0], [40, 40], [0, 40]]), GRID, BLOCK, STABLE)
+    assert all(type(value) is Fraction for value in result.values())
+
+
+def test_overlap_returns_fractions_when_nothing_matches():
+    empty = np.full((4, 4), NO_WATER, dtype=np.uint8)
+    result = overlap(parse_polygon([[0, 0], [10, 0], [10, 10], [0, 10]]), GRID, empty, STABLE)
+    assert all(type(value) is Fraction for value in result.values())
+
+
 def test_mixed_area_keeps_the_tiny_stable_part_visible():
     sensitive = STABLE.copy()
     sensitive[2, 2] = True  # x 20 to 30, y 10 to 20

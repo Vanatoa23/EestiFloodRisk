@@ -1,8 +1,10 @@
 """Location result as plain data and as readable text."""
 
+import json
 import math
 import textwrap
 from decimal import Decimal
+from fractions import Fraction
 
 from eestifloodrisk import METHOD_VERSION, __version__
 from eestifloodrisk.decimals import plain
@@ -129,11 +131,14 @@ def build(scenario: Scenario, x: Decimal, y: Decimal) -> dict:
     }
 
 
-def _area(square_metres: float) -> str:
-    """Rounded for reading; JSON has the full value. Never show a real overlap as zero."""
-    if 0 < square_metres < 0.1:
+def _area(square_metres: Fraction) -> str:
+    """Exact text rule; JSON has the full value. Never show a real overlap as zero."""
+    if square_metres == 0:
+        return "0.0 m2"
+    if square_metres < Fraction(1, 10):
         return "less than 0.1 m2"
-    return f"{square_metres:.1f} m2"
+    tenths = math.floor(square_metres * 10 + Fraction(1, 2))
+    return f"{tenths // 10}.{tenths % 10} m2"
 
 
 def _height(value: Decimal) -> str:
@@ -149,6 +154,17 @@ def _index(value: float) -> str:
         if all((float(text) > t, float(text) < t) == (value > t, value < t) for t in thresholds):
             return text.rstrip("0").rstrip(".")
     return repr(value)
+
+
+def to_json(result: dict) -> str:
+    """JSON text; exact Fractions become 64-bit numbers, any other type is a TypeError."""
+
+    def default(value):
+        if isinstance(value, Fraction):
+            return float(value)
+        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+    return json.dumps(result, indent=2, sort_keys=True, allow_nan=False, default=default)
 
 
 def render(result: dict) -> str:
