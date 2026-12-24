@@ -1,14 +1,14 @@
 # Data sources and permissions
 
-Checked on 23 December 2026 against the providers' pages. **No external dataset has been
-downloaded, processed or redistributed by this project yet.** No product code
-runs on real data.
+Checked on 23 and 24 December 2026 against the providers' pages. The program can read one
+external dataset, the water level at the Tartu station. **No downloaded data is stored in
+this repository.** The tests use invented values.
 
 ## Inventory
 
 | Layer | Source | Known | Still to verify |
 |---|---|---|---|
-| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Exact field definition, quality flags, ice observations, datum history |
+| River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; hourly and daily means, see [below](#river-stage-at-tartu) | When the station zero was set or changed; whether the hourly values of a year have had their final check; ice observations |
 | Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
 | Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates | Bounded extract method, class definitions, building footprint semantics |
 | Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
@@ -17,6 +17,40 @@ runs on real data.
 
 National files, such as the full 5 m terrain model, are out of scope. Only small
 extracts will be requested.
+
+## River stage at Tartu
+
+The [dataset page](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik)
+lists both series under CC BY 4.0.
+
+| | Hourly | Daily |
+|---|---|---|
+| Dataset | Hüdroloogiliste seireandmete aegread | Ajaloolised vaatlusandmed |
+| Meaning | Mean of one hour (`WL avg`), defined in the [data description](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik/hudroloogilise-seire-andmestiku-kirjeldus) | Mean of one day, as labelled in the agency's [chart](https://www.ilmateenistus.ee/siseveed/ajaloolised-vaatlusandmed/) |
+| Unit in the source | Centimetres | Metres, to the centimetre |
+| Counted from | Not stated. The station's own zero, because its means match the daily series | The station's own zero |
+| Time | UTC and Estonian time in every row | A date, with no stated day boundary |
+| Quality flags | None. The agency says that checked values replace the first ones after the year ends, but not whether this has happened | `UNCHECKED` and `OUTLIER` |
+| Station in the answer | Yes | No, only in the request |
+
+What the program does with them:
+
+- Both series are given in centimetres above the station zero, beside the source value.
+- A missing reading is listed as missing. It is never filled in or shown as zero.
+- An `UNCHECKED` value is kept and marked. An `OUTLIER` value is withheld and counted. The
+  agency's own CSV download leaves such rows out without saying so.
+- Anything unexpected stops the reading: another station, unit, column or flag, a repeated
+  time, or a local time that does not fit Estonian summer time.
+- No height above sea level is given while the station zero is an
+  [open issue](scientific-method.md#open-issue-tartu-station-zero).
+
+**When a day begins.** The agency does not say. In 2024 the daily value equals the mean of
+the 24 hourly values stamped 01:00 to 24:00 UTC, rounded to the centimetre, on all 365 days
+that were compared (31 December was left out, because its last hour belongs to 2025). The
+pattern was found on March to June and then held on the rest of the year. Days counted in
+Estonian time miss on 77 days or more. This was seen at one station in one year and is not
+an official definition. Which date an image belongs to will be settled before any image is
+chosen. Sentinel-2 passes near midday, when both ways of counting give the same date.
 
 ## Permission decisions
 

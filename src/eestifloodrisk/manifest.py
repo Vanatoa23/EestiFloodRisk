@@ -46,13 +46,15 @@ def _filled(field: str, value) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def check_manifest(name: str, manifest, crs: str, units: str) -> None:
+def check_manifest(name: str, manifest, crs: str, units: str, data_kind: str = "synthetic") -> None:
     if not isinstance(manifest, dict):
         raise InputError(f"Dataset '{name}' has no manifest.")
-    if manifest.get("data_kind") != "synthetic":
-        raise InputError(
-            f"Dataset '{name}' is not marked synthetic. This version cannot process real data."
-        )
+    if manifest.get("data_kind") != data_kind:
+        if data_kind == "synthetic":
+            raise InputError(
+                f"Dataset '{name}' is not marked synthetic. This version cannot process real data."
+            )
+        raise InputError(f"Dataset '{name}' is not marked {data_kind}.")
     unknown = sorted(set(manifest) - {*REQUIRED, "data_kind", "permissions"})
     if unknown:
         raise InputError(f"Manifest of '{name}' has unknown fields: {', '.join(unknown)}.")
