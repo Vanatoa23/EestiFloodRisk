@@ -4,7 +4,6 @@ import hashlib
 import http.client
 import json
 import re
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -83,7 +82,7 @@ def download(url: str) -> bytes:
     try:
         with url_request.build_opener(_NoRedirect).open(url, timeout=60) as response:
             status = response.status
-            declared = response.headers.get("Content-Length")
+            lengths = response.headers.get_all("Content-Length", [])
             data = response.read(MAX_BYTES + 1)
     except (OSError, http.client.HTTPException, ValueError) as error:
         raise InputError(f"The source could not be read: {error}") from error
@@ -91,7 +90,8 @@ def download(url: str) -> bytes:
         raise InputError(f"The source answered with status {status} instead of 200.")
     if len(data) > MAX_BYTES:
         raise InputError(f"The source is larger than {MAX_BYTES} bytes.")
-    if declared is not None and declared.strip() != str(len(data)):  # urllib does not check this
+    # urllib does not compare the declared length with what arrived.
+    if any(not re.fullmatch(r"[0-9]{1,18}", n) or int(n) != len(data) for n in lengths):
         raise InputError("The answer of the source is incomplete.")
     return data
 
@@ -122,6 +122,26 @@ def read_json(text: str, what: str, parse_float=float):
         raise InputError(f"{what} is not valid JSON.") from error
 
 
+def _save(path: Path, data: bytes) -> None:
+    """Write a new file completely or not at all."""
+    try:
+        handle = open(path, "xb")
+    except (OSError, ValueError) as error:
+        raise InputError(f"The file {path} could not be written: {error}") from error
+    try:
+        with handle:
+            handle.write(data)
+        if path.read_bytes() != data:
+            raise OSError("the saved file is incomplete")
+    except OSError as error:
+        left = ""
+        try:
+            path.unlink()  # created above, so nothing of the user's is lost
+        except OSError:
+            left = " An unusable file was left there."
+        raise InputError(f"The file {path} could not be written: {error}.{left}") from error
+
+
 def fetch(
     series: str,
     first: date,
@@ -132,20 +152,22 @@ def fetch(
 ) -> Record:
     url = request_url(series, first, last)
     path = Path(path)
-    if path.exists():
-        raise InputError(f"The file {path} already exists.")
-    if not path.parent.is_dir():
-        raise InputError(f"The folder {path.parent} does not exist.")
-    data = download(url)
     try:
-        response = data.decode("utf-8")
+        if path.exists():
+            raise InputError(f"The file {path} already exists.")
+        if not path.parent.is_dir():
+            raise InputError(f"The folder {path.parent} does not exist.")
+    except OSError as error:
+        raise InputError(f"The place to save {path} could not be checked: {error}") from error
+    moment = now or datetime.now(UTC)
+    try:
+        retrieved_at = moment.astimezone(UTC).replace(microsecond=0).isoformat()
+    except OverflowError as error:
+        raise InputError("The retrieval time cannot be expressed in UTC.") from error
+    try:
+        response = download(url).decode("utf-8")
     except UnicodeDecodeError as error:
         raise InputError(f"The source did not send valid UTF-8: {error}") from error
-    if now is None:
-        moment = datetime.now(UTC)
-    else:
-        moment = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
-    retrieved_at = moment.astimezone(UTC).replace(microsecond=0).isoformat()
     record = Record(
         series=series,
         first=first,
@@ -168,18 +190,7 @@ def fetch(
         "sha256": record.sha256,
         "response": response,
     }
-    text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
-    try:
-        handle = open(path, "x", encoding="utf-8", newline="\n")
-    except OSError as error:
-        raise InputError(f"The file {path} could not be written: {error}") from error
-    try:
-        with handle:
-            handle.write(text)
-    except OSError as error:
-        with suppress(OSError):
-            path.unlink()  # created above, so nothing of the user's is lost
-        raise InputError(f"The file {path} could not be written: {error}") from error
+    _save(path, (json.dumps(payload, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
     return record
 
 
@@ -188,7 +199,7 @@ def load_record(path: Path) -> Record:
     try:
         with open(path, "rb") as handle:
             raw = handle.read(MAX_FILE_BYTES + 1)
-    except OSError as error:
+    except (OSError, ValueError) as error:  # ValueError: a name no file can have
         raise InputError(f"The file {path} could not be read: {error}") from error
     if len(raw) > MAX_FILE_BYTES:
         raise InputError(f"The file {path} is larger than {MAX_FILE_BYTES} bytes.")

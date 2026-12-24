@@ -6,11 +6,12 @@ Every stage value in this module is invented by the test author (for example
 
 import hashlib
 import http.server
+import io
 import json
 import re
 import socket
 import threading
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
@@ -903,7 +904,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = b""
         if self.path != "/no-length":
             extra = 395 if self.path == "/cut" else 0
-            self.send_header("Content-Length", str(len(body) + extra))
+            self.send_header("Content-Length", f"{len(body) + extra:06d}")
+        second = {"/two-lengths": "500", "/odd-length": "many"}.get(self.path)
+        if second:
+            self.send_header("Content-Length", second)
         self.end_headers()
         self.wfile.write(body)
 
@@ -932,6 +936,8 @@ def test_download_returns_the_bytes(source, path):
     ("path", "message"),
     [
         ("/cut", "incomplete"),
+        ("/two-lengths", "incomplete"),
+        ("/odd-length", "incomplete"),
         ("/partial", "status 206"),
         ("/gone", "could not be read"),
         ("/moved", "could not be read"),
@@ -1063,24 +1069,77 @@ def test_retrieval_time_has_whole_seconds(tmp_path):
         stage_source.load_record(path)
 
 
-def test_failed_write_leaves_no_file(tmp_path, monkeypatch):
-    path = tmp_path / "stage.json"
-
-    class FullDisk:
-        def __enter__(self):
-            path.write_text("part", encoding="utf-8")
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def write(self, text):
-            raise OSError("disk full")
-
-    monkeypatch.setattr(stage_source, "open", lambda *_, **__: FullDisk(), raising=False)
+def fetch_daily(path, now=FIXED_NOW):
     rows = rows_text(BASE_D).encode("utf-8")
-    with pytest.raises(InputError, match="disk full"):
-        stage_source.fetch(
-            "daily", date(2024, 3, 1), date(2024, 3, 2), path, download=lambda url: rows
-        )
+    period = (date(2024, 3, 1), date(2024, 3, 2))
+    return stage_source.fetch("daily", *period, path, download=lambda url: rows, now=now)
+
+
+class BadDisk(io.BytesIO):
+    """Creates the file, then stops early: with an error, or silently."""
+
+    def __init__(self, path, error):
+        super().__init__()
+        self.path, self.error = path, error
+
+    def write(self, data):
+        self.path.write_bytes(data[:3])
+        if self.error:
+            raise OSError("disk full")
+        return 3
+
+
+@pytest.mark.parametrize(("error", "message"), [(True, "disk full"), (False, "incomplete")])
+def test_failed_write_leaves_no_file(tmp_path, monkeypatch, error, message):
+    path = tmp_path / "stage.json"
+    monkeypatch.setattr(stage_source, "open", lambda *_: BadDisk(path, error), raising=False)
+    with pytest.raises(InputError, match=message) as refusal:
+        fetch_daily(path)
+    assert "was left" not in str(refusal.value)
+    assert not path.exists()
+
+
+def test_a_file_that_cannot_be_removed_is_named(tmp_path, monkeypatch):
+    path = tmp_path / "stage.json"
+    monkeypatch.setattr(stage_source, "open", lambda *_: BadDisk(path, True), raising=False)
+
+    def refuse(self):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(type(path), "unlink", refuse)
+    with pytest.raises(InputError, match="An unusable file was left there"):
+        fetch_daily(path)
+
+
+@pytest.mark.parametrize("check", ["exists", "is_dir"])
+def test_denied_access_is_a_refusal(tmp_path, monkeypatch, check):
+    def deny(self, **_):
+        raise PermissionError("access denied")
+
+    path = tmp_path / "stage.json"
+    with monkeypatch.context() as patch:
+        patch.setattr(type(path), check, deny)
+        with pytest.raises(InputError, match="access denied"):
+            fetch_daily(path)
+
+
+def test_impossible_file_names_are_refused(tmp_path):
+    path = tmp_path / "bad\0name"
+    with pytest.raises(InputError):
+        fetch_daily(path)
+    with pytest.raises(InputError):
+        stage_source.load_record(path)
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        datetime.min.replace(tzinfo=timezone(timedelta(hours=2))),
+        datetime.max.replace(tzinfo=timezone(timedelta(hours=-2))),
+    ],
+)
+def test_impossible_retrieval_time_is_refused(tmp_path, now):
+    path = tmp_path / "stage.json"
+    with pytest.raises(InputError, match="retrieval time"):
+        fetch_daily(path, now)
     assert not path.exists()

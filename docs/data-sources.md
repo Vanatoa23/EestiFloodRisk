@@ -46,12 +46,17 @@ What the program does with them:
 
 **When a day begins.** The agency does not say. In 2024 the daily value was never more than
 0.5 cm away from the mean of the 24 hourly values stamped 01:00 to 24:00 UTC, which is what
-rounding to the centimetre allows. 365 days were compared; 31 December was left out, because
-its last hour belongs to 2025. The pattern was found on March to June (121 days). It was then
-predicted for the other days, and held on all of them. Days counted in Estonian time are
-further away than that on at least 77 days. This was seen at one station in one year and is not an
-official definition. Which date an image belongs to will be settled before any image is
-chosen. Sentinel-2 passes near midday, when both ways of counting give the same date.
+rounding to the centimetre allows. The comparison covers 365 days:
+
+- 121 days from March to June, on which the pattern was found
+- 242 days for which it was then predicted, before their hourly values were fetched
+- 29 February and 30 June, split between two downloads and checked afterwards
+
+31 December was left out, because its last hour belongs to 2025. Days counted in Estonian
+time are further away than 0.5 cm on at least 77 days. This was seen at one station in one
+year and is not an official definition. Which date an image belongs to will be settled before
+any image is chosen. Sentinel-2 passes near midday, when both ways of counting give the same
+date.
 
 ## Permission decisions
 
