@@ -130,7 +130,7 @@ def build(scenario: Scenario, x: Decimal, y: Decimal) -> dict:
 
 
 def _area(square_metres: float) -> str:
-    """Never show a real overlap as zero."""
+    """Rounded for reading; JSON has the full value. Never show a real overlap as zero."""
     if 0 < square_metres < 0.1:
         return "less than 0.1 m2"
     return f"{square_metres:.1f} m2"
@@ -212,8 +212,8 @@ def render(result: dict) -> str:
     field(
         "Overlap",
         f"{_area(building['newly_detected_candidate_overlap_m2'])} with newly detected water "
-        f"candidates, of which {_area(building['of_which_threshold_sensitive_m2'])} limited "
-        "evidence",
+        f"candidates: {_area(building['of_which_not_threshold_sensitive_m2'])} usable evidence, "
+        f"{_area(building['of_which_threshold_sensitive_m2'])} limited evidence",
     )
     field("Unknown", f"{_area(building['unknown_overlap_m2'])} over cells without evidence")
     field("Not covered", f"{_area(building['outside_coverage_m2'])} outside the grid")

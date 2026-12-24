@@ -28,8 +28,8 @@ Ground
 
 Example building in this scenario (not specific to the point)
   Footprint         200.0 m2
-  Overlap           150.0 m2 with newly detected water candidates, of which
-                    100.0 m2 limited evidence
+  Overlap           150.0 m2 with newly detected water candidates: 50.0 m2
+                    usable evidence, 100.0 m2 limited evidence
   Unknown           0.0 m2 over cells without evidence
   Not covered       0.0 m2 outside the grid
   Meaning           Shared area only. It does not show flooding inside or

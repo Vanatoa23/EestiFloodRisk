@@ -369,6 +369,20 @@ def test_stable_part_of_a_mostly_sensitive_overlap_is_not_lost(tmp_path):
     stable = overlap["of_which_not_threshold_sensitive_m2"]
     assert stable > 0
     assert stable == pytest.approx(1e-15, rel=1e-9, abs=0)
+    text = " ".join(run("--scenario", file).stdout.split())
+    assert "less than 0.1 m2 usable evidence, 100.0 m2 limited evidence" in text
+
+
+def test_text_rounds_areas_and_json_keeps_them(changed):
+    polygon = [[11, 21], [12.234, 21], [12.234, 22], [11, 22]]  # 1.234 m by 1 m
+    assert "Overlap 1.2 m2 with newly detected" in " ".join(
+        changed("building.polygon", polygon).stdout.split()
+    )
+    areas = json.loads(changed("building.polygon", polygon, "--format", "json").stdout)[
+        "building_overlap"
+    ]
+    assert areas["footprint_m2"] == pytest.approx(1.234, abs=1e-9)
+    assert areas["newly_detected_candidate_overlap_m2"] == pytest.approx(1.234, abs=1e-9)
 
 
 def test_displayed_index_stays_on_its_side_of_the_threshold(tmp_path):

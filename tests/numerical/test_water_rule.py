@@ -117,18 +117,28 @@ def test_unknown_cells_explain_why(green_dn, nir_dn, reason):
 
 
 @pytest.mark.parametrize(
-    ("green_dn", "nir_dn", "sensitive"),
+    ("green_dn", "nir_dn", "at_minus", "at_zero", "at_plus"),
     [
-        # Scaled values sum to 2000, so NDWI is the difference divided by 2000.
-        pytest.param(2101, 1899, False, id="index 0.101 stays water"),
-        pytest.param(2100, 1900, True, id="index 0.100 is not above 0.10"),
-        pytest.param(2000, 2000, True, id="index 0 is above -0.10"),
-        pytest.param(1901, 2099, True, id="index -0.099 is above -0.10"),
-        pytest.param(1900, 2100, False, id="index -0.100 is not above -0.10"),
+        # The offset -1000 applies to both bands. One count is one digital number of green.
+        # Classes by hand at the thresholds -0.10, 0 and +0.10; water only if strictly above.
+        pytest.param(1899, 2100, NON_WATER, NON_WATER, NON_WATER, id="-201/1999, below -0.10"),
+        pytest.param(1900, 2100, NON_WATER, NON_WATER, NON_WATER, id="-200/2000, exactly -0.10"),
+        pytest.param(1901, 2100, WATER, NON_WATER, NON_WATER, id="-199/2001, above -0.10"),
+        pytest.param(1999, 2000, WATER, NON_WATER, NON_WATER, id="-1/1999, below 0"),
+        pytest.param(2000, 2000, WATER, NON_WATER, NON_WATER, id="exactly 0"),
+        pytest.param(2001, 2000, WATER, WATER, NON_WATER, id="1/2001, above 0"),
+        pytest.param(2099, 1900, WATER, WATER, NON_WATER, id="199/1999, below +0.10"),
+        pytest.param(2100, 1900, WATER, WATER, NON_WATER, id="200/2000, exactly +0.10"),
+        pytest.param(2101, 1900, WATER, WATER, WATER, id="201/2001, above +0.10"),
     ],
 )
-def test_threshold_sensitivity_boundaries(green_dn, nir_dn, sensitive):
-    assert bool(observation([[green_dn]], [[nir_dn]], [[4]]).sensitive[0, 0]) is sensitive
+def test_each_threshold_and_one_count_either_side(green_dn, nir_dn, at_minus, at_zero, at_plus):
+    result = observation([[green_dn]], [[nir_dn]], [[4]])
+    usable = np.array([[True]])
+    assert classify(result.index, usable, -0.10)[0, 0] == at_minus
+    assert result.water[0, 0] == at_zero
+    assert classify(result.index, usable, 0.10)[0, 0] == at_plus
+    assert bool(result.sensitive[0, 0]) is (len({at_minus, at_zero, at_plus}) > 1)
 
 
 @pytest.mark.parametrize(
