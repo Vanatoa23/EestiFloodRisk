@@ -6,8 +6,9 @@ reference date, and how far can that evidence be trusted?**
 
 **Status: synthetic demonstration.** The method runs end to end on invented numbers. No
 satellite image has been opened, official data has so far only been downloaded for
-private checks, and nothing here describes an actual place. No accuracy has been
-measured. Do not use this repository for safety, insurance or property decisions.
+private checks, and nothing here says whether there was water at an actual place. No
+accuracy has been measured. Do not use this repository for safety, insurance or property
+decisions.
 
 ## Try it
 
@@ -35,6 +36,13 @@ other outcomes:
 | `eestifloodrisk demo --x 100 --y 5` | Outside the covered area, no result |
 
 Add `--format json` for the full record, including the source details of every dataset.
+
+A second command converts one actual place to Estonian national coordinates (EPSG:3301). It
+says nothing about water there:
+
+```text
+eestifloodrisk locate --lon 26.7261808 --lat 58.3800219
+```
 
 ## What it will and will not say
 
