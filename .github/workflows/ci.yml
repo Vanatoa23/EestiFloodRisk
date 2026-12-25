@@ -64,3 +64,8 @@ jobs:
         run: python -m ruff format --check .
       - name: Run the documented command
         run: eestifloodrisk demo
+      - name: Run the location command on a place in the pilot area
+        run: |
+          output="$(eestifloodrisk locate --lon 26.7261808 --lat 58.3800219)"
+          echo "$output"
+          grep -F "Coverage: inside the pilot area" <<< "$output"

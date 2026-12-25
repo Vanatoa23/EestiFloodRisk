@@ -2,8 +2,12 @@
 
 ## Now
 
-- No satellite image has been opened, official data has so far only been downloaded
-  for private checks, and nothing here describes an actual place.
+- No satellite image has been opened, and official data has so far only been downloaded
+  for private checks.
+- `locate` converts an actual place and reports whether it is in the
+  [pilot square](architecture.md#pilot-region-frozen). The square is a project choice, not an
+  official boundary. Inside it, the flood answer is always "insufficient evidence", because no
+  gauge record and no historical flood outline has been accepted.
 - The demonstration uses a 4 × 4 grid of invented values. It tests the arithmetic and the
   refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.

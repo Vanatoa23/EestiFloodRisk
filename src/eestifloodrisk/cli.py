@@ -6,6 +6,7 @@ from pathlib import Path
 from eestifloodrisk import __version__
 from eestifloodrisk.decimals import parse_decimal, plain
 from eestifloodrisk.errors import InputError
+from eestifloodrisk.pilot import pilot_coverage
 from eestifloodrisk.projection import to_projected
 from eestifloodrisk.report import build, render, to_json
 from eestifloodrisk.scenario import load
@@ -19,19 +20,38 @@ def coordinate(text: str):
 
 
 def locate(longitude: Decimal, latitude: Decimal) -> str:
-    """The same place in both coordinate systems, with the limits of that statement."""
-    place = to_projected(longitude, latitude)
+    """The place in both coordinate systems, and what can be said about flooding there."""
+    try:
+        place = to_projected(longitude, latitude)
+    except ArithmeticError as error:
+        raise InputError("The program could not convert this position.") from error
+    inside, near_edge = pilot_coverage(place.easting, place.northing)
+    if inside:
+        coverage = (
+            "Coverage: inside the pilot area\n"
+            "Flood answer: insufficient evidence\n"
+            "Reason: no accepted gauge record\n"
+            "Reason: no accepted historical flood outline\n"
+        )
+    else:
+        coverage = "Coverage: outside the pilot area\n"
+    if near_edge:
+        coverage += (
+            "Warning: within 2 m of the pilot edge; position uncertainty could change this answer\n"
+        )
     return (
         f"longitude {plain(longitude)}, latitude {plain(latitude)} (WGS 84, decimal degrees)\n"
         f"easting {place.easting:.2f} m, northing {place.northing:.2f} m (EPSG:3301, L-EST97)\n"
         "WGS 84 and the Estonian system are treated as identical, "
         "which can shift the position by about a metre.\n"
         "This only converts coordinates. It says nothing about water or flooding.\n"
+        f"{coverage}"
+        "Position accuracy: about 1 m at best\n"
     )
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Exit code 0: a result was given, including "insufficient evidence". 2: invalid input."""
+    """Exit code 0: a result was given, including "insufficient evidence". 2: no result."""
     parser = argparse.ArgumentParser(
         prog="eestifloodrisk",
         description="Compare surface-water evidence at one location on two dates, "
