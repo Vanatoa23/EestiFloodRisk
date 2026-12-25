@@ -1,8 +1,9 @@
 # Data sources and permissions
 
-Checked on 23 December 2026 against the providers' pages. **No external dataset has been
-downloaded, processed or redistributed by this project yet.** No product code
-runs on real data.
+Checked on 23 December 2026 against the providers' pages. Small official extracts have
+been downloaded for private checks; none of them is in this repository or has been
+redistributed, and no product code in this repository runs on real data. See
+[Downloads so far](#downloads-so-far).
 
 ## Inventory
 
@@ -10,13 +11,50 @@ runs on real data.
 |---|---|---|---|
 | River stage | [Environment Agency, Tartu station](https://www.ilmateenistus.ee/meist/vaatlusvork/tartu-kvissentali-hudromeetriajaam/) and [historical data](https://www.ilmateenistus.ee/siseveed/historical-data/?lang=en) | Position; station zero 29.77 m EH2000; levels counted from the station zero; daily series downloadable as CSV | Exact field definition, quality flags, ice observations, datum history |
 | Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
-| Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates | Bounded extract method, class definitions, building footprint semantics |
+| Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates; a bounded extract works for the river outline | Bounded extract for land cover and buildings, class definitions, building footprint semantics, edition, picture dates |
 | Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
 | Radar imagery | Copernicus Sentinel-1 | Later, independent method | Entire processing chain |
 | Hazard maps | Official Estonian flood-hazard maps | External comparison only | Scenario, vintage, reuse terms |
 
 National files, such as the full 5 m terrain model, are out of scope. Only small
-extracts will be requested.
+extracts are requested.
+
+## Downloads so far
+
+As of 25 December 2026, the following small official extracts have been downloaded for
+private checks. None of them is in this repository or has been redistributed.
+
+| What | Source | Downloaded | Used for |
+|---|---|---|---|
+| Hourly mean gauge levels at the Tartu station, 1 February 2025 | Environment Agency, "Hüdroloogiliste seireandmete aegread" | 23 December 2026 | Checking the source. 2025 is the year reserved for testing, so this is stated openly; the readings are not used for any choice |
+| Hourly gauge levels at the Tartu station, 20 January and 10 April 2024 (level, flow and water temperature) and all of 2024 (hourly mean levels) | Environment Agency, "Hüdroloogiliste seireandmete aegread" | 24 December 2026 | Learning what the series contain, and checking completeness, format and the time a daily mean covers |
+| Daily gauge levels for 2024 at the Tartu station | Environment Agency, "Ajaloolised vaatlusandmed" | 24 December 2026 | With the hourly levels, checking completeness, format and the time a daily mean covers. The program that reads them has not been accepted, so they are not in use |
+| 10 m terrain model: the pilot square and a small area in the open sea | Land and Spatial Development Board, elevation data | 24 December 2026 | Checking format and position, and how places without data are marked. How missing values are marked inside the covered area is still unknown, so no terrain result is derived |
+| Outline of the Emajõgi in Tartu | Land and Spatial Development Board, Estonian Topographic Database, areas of flowing water | 24 December 2026 | See the river outline paragraph below |
+| Map sheet index | Land and Spatial Development Board | 24 December 2026 | Finding the sheets and flight years for the pilot square |
+| Ice readings for March to June 2023 and 2024 along the river | Environment Agency public inland-ice map | 24 December 2026 | Read once to see what the source holds; not used further |
+| Yearbooks: hydrological yearbooks 2014, 2019 and 2021 to 2024, and bog yearbooks 2021, 2022 and 2024 | Environment Agency yearbooks | 24 December 2026 | Reading ice dates and the station zero. The 2025 yearbook was downloaded by mistake and deleted unread; only its title and two word counts were seen |
+
+Not downloaded: satellite images (no satellite image has been downloaded or opened),
+buildings, land cover and hazard maps. No flood, water or depth result was made from any
+of the downloads.
+
+The river outline comes from the Estonian Topographic Database (ETAK) of the Republic of
+Estonia Land and Spatial Development Board, extracted 24 December 2026. Licence:
+<https://geoportaal.maaruum.ee/opendata-licence>. Attribution line: "Estonian
+Topographic Database (ETAK), Republic of Estonia Land and Spatial Development Board,
+extracted 24 December 2026". The edition is unknown because the service gives no edition
+number, and the dates of the pictures behind it are unknown. Its shapes were edited in
+2025 and 2026, so it is for development use only: it is not observed water, not a
+reference for judging results, and not used for the reserved year 2025.
+
+Reuse terms for the downloads, kept consistent with the permission table below. The
+river outline: local use yes, redistribution yes with the required notice, derived output
+yes with the required notice. Gauge series and yearbooks: CC BY 4.0, all three yes with
+attribution. Terrain model: local use yes, redistribution and derived output unresolved.
+Map sheet index: reuse terms not checked separately, so not redistributed. Ice readings:
+no reuse terms were found, so they were read once to see what the source holds and are
+not used further.
 
 ## Permission decisions
 

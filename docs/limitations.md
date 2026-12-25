@@ -2,7 +2,8 @@
 
 ## Now
 
-- No real observation has been processed. Nothing here describes an actual place.
+- No satellite image has been opened, official data has so far only been downloaded
+  for private checks, and nothing here describes an actual place.
 - The demonstration uses a 4 × 4 grid of invented values. It tests the arithmetic and the
   refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.
