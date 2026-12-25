@@ -5,8 +5,9 @@ evidence of surface water did satellites record on a date, how does it differ fr
 reference date, and how far can that evidence be trusted?**
 
 **Status: synthetic demonstration.** The method runs end to end on invented numbers. No
-real observation has been processed and no accuracy has been measured. Do not use this
-repository for safety, insurance or property decisions.
+satellite image has been opened, official data has so far only been downloaded for
+private checks, and nothing here describes an actual place. No accuracy has been
+measured. Do not use this repository for safety, insurance or property decisions.
 
 ## Try it
 
