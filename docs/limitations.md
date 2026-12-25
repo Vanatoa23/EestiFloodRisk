@@ -2,12 +2,23 @@
 
 ## Now
 
-- No satellite image has been opened, and official data has so far only been downloaded
-  for private checks.
+- No satellite image has been opened. Official data has so far only been downloaded for
+  private checks, except that the `river` command can read a local copy of the river outline.
 - `locate` converts an actual place and reports whether it is in the
   [pilot square](architecture.md#pilot-region-frozen). The square is a project choice, not an
   official boundary. Inside it, the flood answer is always "insufficient evidence", because no
   gauge record and no historical flood outline has been accepted.
+- `river` measures a distance on a map. Do not use it for questions about flooding.
+  - Neither accuracy is known well: none is stated for the outline, and the position is
+    accurate to about a metre at best.
+  - The edition of the outline is unknown. Its shapes were edited in 2025 and 2026, so it is
+    for development use only.
+  - Only shapes named Emajõgi are used. A part of the river without that name would be missed.
+  - The extract covers only the pilot square. If the river is farther away than the nearest
+    side of the square, or if the extract is not complete, a nearer part could be missing.
+    The answer then says "at most".
+  - The rings of one polygon may not touch, not even at a single point. The usual standard
+    allows that, so this program can refuse an outline that is otherwise valid.
 - The demonstration uses a 4 × 4 grid of invented values. It tests the arithmetic and the
   refusal rules, not real imagery, coordinate conversion or resampling.
 - The accuracy of the water rule in Estonia is unknown.

@@ -52,12 +52,14 @@ jobs:
           python -m pip install --only-binary :all: --require-hashes -r requirements.lock
       - name: Install this package
         run: python -m pip install --no-deps --no-build-isolation .
+      - name: Switch on the offline guard
+        run: python tools/offline_guard.py install "$RUNNER_TEMP/offline-guard"
       - name: Unit tests
-        run: python -m pytest -q tests/unit
+        run: python tools/offline_guard.py run -- python -m pytest -q tests/unit
       - name: Numerical tests
-        run: python -m pytest -q tests/numerical
+        run: python tools/offline_guard.py run -- python -m pytest -q tests/numerical
       - name: Integration tests
-        run: python -m pytest -q tests/integration
+        run: python tools/offline_guard.py run -- python -m pytest -q tests/integration
       - name: Lint
         run: python -m ruff check .
       - name: Format

@@ -4,11 +4,11 @@ An open research project on a narrow question: **at a given place in Estonia, wh
 evidence of surface water did satellites record on a date, how does it differ from a
 reference date, and how far can that evidence be trusted?**
 
-**Status: synthetic demonstration.** The method runs end to end on invented numbers. No
-satellite image has been opened, official data has so far only been downloaded for
-private checks, and nothing here says whether there was water at an actual place. No
-accuracy has been measured. Do not use this repository for safety, insurance or property
-decisions.
+**Status: synthetic demonstration.** The method runs end to end on invented numbers. One
+separate command can read one official map extract kept on the user's own computer. No
+satellite image has been opened, no other official data is read by this program, and
+nothing here says whether there was water at an actual place. No accuracy has been
+measured. Do not use this repository for safety, insurance or property decisions.
 
 ## Try it
 
@@ -42,6 +42,15 @@ says nothing about water there:
 
 ```text
 eestifloodrisk locate --lon 26.7261808 --lat 58.3800219
+```
+
+A third command tells how far a place in the Tartu pilot square is from the mapped outline
+of the Emajõgi. It needs a local map extract that is not supplied here, and a
+[manifest](docs/data-sources.md#manifest-of-the-river-outline) that describes it. The answer
+is a distance on a map. It says nothing about water or flooding:
+
+```text
+eestifloodrisk river --lon 26.7261808 --lat 58.3800219 --manifest FILE
 ```
 
 ## What it will and will not say

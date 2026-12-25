@@ -69,8 +69,11 @@ request never falls back to synthetic data.
 | EF-070 | Scientific validation report | Holdout evaluation or documented insufficiency |
 | EF-080 | Public research preview | All gates above |
 
-EF-010 is a demonstration on invented numbers. The first result about a real place is
-EF-040.
+EF-010 is a demonstration on invented numbers. The first evidence result about a real place is EF-040.
+
+The `river` command is a separate map tool. It measures the distance from a place in the
+pilot square to the mapped outline of the Emajõgi, using one local extract. It is outside the
+data flow above, gives no evidence about water, and is not the result of any milestone.
 
 ## Expansion beyond Tartu
 

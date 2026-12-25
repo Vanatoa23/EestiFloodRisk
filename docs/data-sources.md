@@ -3,8 +3,8 @@
 The inventory and permissions were checked against the providers' pages on 23 December
 2026 and updated on 25 December 2026. Small official extracts have
 been downloaded for private checks; none of them is in this repository or has been
-redistributed, and no product code in this repository runs on real data. See
-[Downloads so far](#downloads-so-far).
+redistributed, and the only product code that reads real data is the river command, which
+uses a local copy of the river outline. See [Downloads so far](#downloads-so-far).
 
 ## Inventory
 
@@ -47,7 +47,9 @@ Topographic Database (ETAK), Republic of Estonia Land and Spatial Development Bo
 extracted 24 December 2026". The edition is unknown because the service gives no edition
 number, and the dates of the pictures behind it are unknown. Its shapes were edited in
 2025 and 2026, so it is for development use only: it is not observed water, not a
-reference for judging results, and not used for the reserved year 2025.
+reference for judging results, and not used for the reserved year 2025. The `river` command
+measures the map distance to it from a local copy, which needs
+[its own manifest](#manifest-of-the-river-outline).
 
 The permission table below gives the reuse terms for every download. No reuse terms were
 found for the map sheet index. For the inland-ice map only a general statement was found,
@@ -115,3 +117,54 @@ each exclusion. Where terms do not allow a value to be published, the record say
 obtain it from the source. A reader can repeat the selection from it. What the reader cannot do
 is compare their files with this project's own digests, or detect that a provider changed
 a catalogue without notice. That limit is stated with the result.
+
+### Manifest of the river outline
+
+The `river` command accepts only the extract described below. Save the outline file and this
+text as a JSON file in the same folder, outside this repository. Replace the two values in
+angle brackets by the size of the file in bytes, as a number without quotation marks, and by
+its SHA-256 in lower-case hexadecimal digits. Change `file` if the outline has another name.
+Correct every description that is not true of your copy. The program checks the size and the
+SHA-256 on every run, and it checks that `data_kind`, `crs`, `units`, `retrieved_at`,
+`edition`, `licence_url`, `attribution`, `query` and permission for local use are as shown.
+
+```text
+{
+  "data_kind": "official_extract",
+  "provider": "Republic of Estonia Land and Spatial Development Board",
+  "title": "Estonian Topographic Database (ETAK), areas of flowing water",
+  "edition": "unknown",
+  "identifiers": "layer etak:e_203_vooluveekogu_a",
+  "source_url": {"not_applicable": "see retrieval_method and query"},
+  "retrieved_at": "2026-12-24",
+  "observed_at": "unknown; the dates of the pictures behind the shapes are not given",
+  "valid_range": "unknown; the shapes were edited in 2025 and 2026",
+  "bounds": "query box in EPSG:3301: easting 658440 to 660440, northing 6473300 to 6475300",
+  "native_resolution": "unknown; vector outline without a stated accuracy",
+  "crs": "EPSG:3301",
+  "vertical_reference": {"not_applicable": "a flat outline without heights"},
+  "transformation": {"not_applicable": "used in the original coordinate system"},
+  "units": "m",
+  "quality_flags": "none examined",
+  "missing_value": "an absent, nil or blank attribute has no value",
+  "licence_url": "https://geoportaal.maaruum.ee/opendata-licence",
+  "attribution": "Estonian Topographic Database (ETAK), Republic of Estonia Land and Spatial Development Board, extracted 24 December 2026",
+  "permissions": {"use_locally": true, "redistribute_source": true, "publish_derived": true},
+  "retrieval_method": "one WFS request, given in query",
+  "processing_steps": "none; the file is kept as received",
+  "software_versions": {"not_applicable": "the file is kept as received"},
+  "limitations": "development use only; not observed water and not a reference for results",
+  "verification_status": "size and SHA-256 are checked on every run; accuracy is not verified",
+  "query": {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "GetFeature",
+    "typenames": "etak:e_203_vooluveekogu_a",
+    "bbox_northing_easting": [6473300, 658440, 6475300, 660440],
+    "count": 1000
+  },
+  "file": "outline.xml",
+  "bytes": <size in bytes>,
+  "sha256": "<SHA-256>"
+}
+```
