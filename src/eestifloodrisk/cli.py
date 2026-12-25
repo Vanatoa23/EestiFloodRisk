@@ -9,6 +9,7 @@ from eestifloodrisk.errors import InputError
 from eestifloodrisk.pilot import pilot_coverage
 from eestifloodrisk.projection import to_projected
 from eestifloodrisk.report import build, render, to_json
+from eestifloodrisk.river import river_report
 from eestifloodrisk.scenario import load
 
 
@@ -17,6 +18,13 @@ def coordinate(text: str):
         return parse_decimal(text)
     except InputError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def degrees(text: str):
+    try:
+        return parse_decimal(text)
+    except InputError:
+        raise argparse.ArgumentTypeError("is not a usable number, such as 26.7") from None
 
 
 def locate(longitude: Decimal, latitude: Decimal) -> str:
@@ -81,12 +89,27 @@ def main(argv: list[str] | None = None) -> int:
     place.add_argument(
         "--lat", type=coordinate, required=True, help="latitude in decimal degrees, 57 to 60"
     )
+    river = commands.add_parser(
+        "river",
+        help="measure the map distance to the river in the Tartu pilot area",
+        description="Measure how far a place is from the mapped outline of the river in the Tartu "
+        "pilot area, using a local map extract that is not supplied. This says nothing about "
+        "water or flooding.",
+    )
+    river.add_argument("--lon", type=degrees, required=True, help="longitude in decimal degrees")
+    river.add_argument("--lat", type=degrees, required=True, help="latitude in decimal degrees")
+    river.add_argument(
+        "--manifest", type=Path, required=True, help="the file that describes the map extract"
+    )
     options = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # show what a console cannot display as an escape
         sys.stdout.reconfigure(errors="backslashreplace")
     try:
         if options.command == "locate":
             print(locate(options.lon, options.lat), end="")
+            return 0
+        if options.command == "river":
+            print(river_report(options.lon, options.lat, options.manifest), end="")
             return 0
         result = build(load(options.scenario), options.x, options.y)
     except InputError as error:
