@@ -15,7 +15,7 @@ redistributed, and no product code in this repository runs on real data. See
 | Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates; a bounded extract works for the river outline | Bounded extract for land cover and buildings, class definitions, building footprint semantics, edition, picture dates |
 | Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
 | Radar imagery | Copernicus Sentinel-1 | Later, independent method | Entire processing chain |
-| Hazard maps | Official Estonian flood-hazard maps | External comparison only | Scenario, vintage, reuse terms |
+| Hazard maps | Official Estonian flood-hazard maps, web feature service at teenus.maaamet.ee | External comparison only; coastal hazard and flood hazard area (Directive 2007/60/EC) layers for 1 in 10, 50, 100 and 1000 years | Edition, reuse terms, positional accuracy, defence treatment, area covered, real answer format |
 
 National files, such as the full 5 m terrain model, are out of scope. Only small
 extracts are requested.
@@ -67,7 +67,7 @@ Three questions are decided separately for each dataset.
 | River stage, historical daily series and hourly series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
 | Yearbooks, hydrological and bog | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), which lists yearbooks under CC BY 4.0; the online yearbook pages themselves carry no licence note |
 | Ice observations | Unresolved | Unresolved | Unresolved | The [service description](https://jaakaart.envir.ee/geoserver/wfs?service=WFS&version=2.0.0&request=GetCapabilities) of the inland-ice map puts layers without terms of their own under CC BY 4.0, but it looks unmaintained and some readings come from volunteers, so it is not clear that this covers them; station ice observations have not been examined; daily coverage of the reach is not verified |
-| Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
+| Hazard maps | Unresolved | Unresolved | Unresolved | The service metadata was read. It states no fees or access constraints, but no licence statement and no edition was found. The command that would use the service is switched off |
 
 "Unresolved" counts as "no". The decision is checked at each step it governs: before
 processing, before source data is shared, and before a derived result is published.

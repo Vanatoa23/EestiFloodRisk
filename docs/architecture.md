@@ -47,6 +47,12 @@ A step that cannot produce a valid value returns "unknown" with a reason or stop
 an error. No step substitutes, interpolates or defaults to "dry". A failed real-data
 request never falls back to synthetic data.
 
+The `hazard` command stands outside this flow. It is an external comparison with the official
+flood-hazard maps at one point, not flood evidence, and nothing in the flow uses it. `hazard.py`
+holds the live gate, the requests and the report; `gml.py` reads an answer strictly, calculates
+exactly and never uses the network. The gate is a constant in the source, now closed. Opening it
+needs a separate change approved by the project owner.
+
 ## Technology
 
 - Python 3.12, with dependencies locked by hash.

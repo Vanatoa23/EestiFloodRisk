@@ -19,6 +19,26 @@
 - Redistribution terms for elevation data and the source of ice observations are
   unresolved. Without ice observations no real pair can qualify.
 
+## Official hazard maps
+
+The `hazard` command is switched off, and its reader has never met a real answer from the
+service. It follows the published standards, so the first real answers may all be refused. When it
+is switched on, these limits apply:
+
+- NO_DETERMINATION means no published polygon was found at this point. It does not mean the place
+  is safe or cannot flood.
+- SOURCE_UNAVAILABLE means the source gave no usable answer. It is not a result about this place.
+- Positional accuracy is not stated. The distance to the nearest edge says nothing about accuracy.
+- Defence treatment is not verified.
+- The edition is shown as stated by the publisher. Whether it is the current one is not verified.
+- The answer is not an observed flood, a building prediction or an annual loss.
+- Whether the published maps cover a place is not known.
+- A shape whose outline crosses itself is not detected. What counts as inside it follows the
+  even-odd rule and may not be what the publisher meant.
+- One unusable shape or incomplete answer makes the whole layer unavailable, even if another shape
+  contains the point.
+- A live request would tell the service which 100 m cell the place is in.
+
 ## Of the method, even with real data
 
 - **Not a probability.** Water seen on one date says nothing about how often it occurs.

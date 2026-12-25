@@ -44,6 +44,18 @@ says nothing about water there:
 eestifloodrisk locate --lon 26.7261808 --lat 58.3800219
 ```
 
+A third command is built but **switched off: no live use until the owner approves it**. It is
+meant to show what the official Estonian flood-hazard maps say at one place, as an external
+comparison. Today it checks the place, sends nothing and refuses:
+
+```text
+eestifloodrisk hazard --easting 659442.75 --northing 6474301.30 --live
+
+Cannot give a result. Live use is switched off until the project owner approves it. Nothing was sent.
+```
+
+It has only been tested on invented answers. See the [limitations](docs/limitations.md#official-hazard-maps).
+
 ## What it will and will not say
 
 | It will say | It will not say |
