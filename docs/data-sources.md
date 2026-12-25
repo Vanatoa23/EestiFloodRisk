@@ -50,7 +50,8 @@ number, and the dates of the pictures behind it are unknown. Its shapes were edi
 reference for judging results, and not used for the reserved year 2025.
 
 The permission table below gives the reuse terms for every download. No reuse terms were
-found for the map sheet index and the inland-ice map. They were read privately on 24
+found for the map sheet index. For the inland-ice map only a general statement was found,
+and it is not clear that it covers the ice readings. Both were read privately on 24
 December 2026 and are not used again until the terms are settled.
 
 ## Permission decisions
@@ -65,7 +66,7 @@ Three questions are decided separately for each dataset.
 | Sentinel-1 and Sentinel-2 | Yes | Yes, with notice | Yes, with notice | [Legal notice on Sentinel data](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice) |
 | River stage, historical daily series and hourly series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
 | Yearbooks, hydrological and bog | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), which lists yearbooks under CC BY 4.0; the online yearbook pages themselves carry no licence note |
-| Ice observations | Unresolved | Unresolved | Unresolved | No reuse terms were found for the inland-ice map; station ice observations have not been examined; daily coverage of the reach is not verified |
+| Ice observations | Unresolved | Unresolved | Unresolved | The [service description](https://jaakaart.envir.ee/geoserver/wfs?service=WFS&version=2.0.0&request=GetCapabilities) of the inland-ice map puts layers without terms of their own under CC BY 4.0, but it looks unmaintained and some readings come from volunteers, so it is not clear that this covers them; station ice observations have not been examined; daily coverage of the reach is not verified |
 | Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
 
 "Unresolved" counts as "no". The decision is checked at each step it governs: before
