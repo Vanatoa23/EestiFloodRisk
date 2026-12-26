@@ -21,10 +21,11 @@ REGULAR_FILE_MODES = {"100644", "100755"}
 APPROVED_PATHS = re.compile(
     r"README\.md|\.gitignore|\.gitattributes"
     r"|docs/(?:architecture|data-sources|limitations|scientific-method|validation)\.md"
-    r"|tools/check_repo\.py|\.github/workflows/ci\.yml"
+    r"|tools/(?:check_repo|offline_guard)\.py|\.github/workflows/ci\.yml"
     r"|pyproject\.toml|requirements\.(?:in|lock)"
     r"|src/eestifloodrisk/\w+\.py|src/eestifloodrisk/fixtures/synthetic_v1\.json"
     r"|tests/(?:unit|numerical|integration)/test_\w+\.py|tests/integration/expected_demo\.txt"
+    r"|tests/unit/conftest\.py|tests/integration/conftest\.py"
 )
 REQUIRED_PATHS = {
     "README.md",

@@ -13,7 +13,7 @@ jobs:
     # "head" is the exact commit under review; "integration" is its merge with the base.
     name: test (${{ matrix.revision }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -52,12 +52,26 @@ jobs:
           python -m pip install --only-binary :all: --require-hashes -r requirements.lock
       - name: Install this package
         run: python -m pip install --no-deps --no-build-isolation .
+      # From here on every Python process refuses the network. On Linux the tests also run in a
+      # network namespace that has only the loopback interface.
+      - name: Switch the network off for Python
+        run: python tools/offline_guard.py install "$RUNNER_TEMP/offline-guard"
       - name: Unit tests
-        run: python -m pytest -q tests/unit
+        run: python tools/offline_guard.py run -- python -m pytest -q -rs tests/unit
       - name: Numerical tests
-        run: python -m pytest -q tests/numerical
-      - name: Integration tests
-        run: python -m pytest -q tests/integration
+        run: python tools/offline_guard.py run -- python -m pytest -q -rs tests/numerical
+      - name: Integration tests, with the size limits
+        env:
+          EF028_RUN_A1: "1"
+          EF028_RUN_LARGE: "1"
+        run: python tools/offline_guard.py run -- python -m pytest -q -rs tests/integration
+      - name: Confirm that the unreadable file case runs and is not skipped
+        if: runner.os == 'Linux'
+        run: |
+          output="$(python tools/offline_guard.py run -- python -m pytest -q -rs \
+            tests/integration/test_portfolio.py::test_portfolio_cannot_read_regular_file)"
+          echo "$output"
+          grep -E "^1 passed" <<< "$output"
       - name: Lint
         run: python -m ruff check .
       - name: Format
@@ -69,3 +83,10 @@ jobs:
           output="$(eestifloodrisk locate --lon 26.7261808 --lat 58.3800219)"
           echo "$output"
           grep -F "Coverage: inside the pilot area" <<< "$output"
+      - name: Run the portfolio command on the invented example
+        run: |
+          cd "$RUNNER_TEMP"
+          eestifloodrisk portfolio-example --out-dir example
+          eestifloodrisk portfolio --input example/portfolio.xlsx --sheet Portfell \
+            --map example/map.json --provider example/provider.json \
+            --out example/result.xlsx --report example/report.xlsx

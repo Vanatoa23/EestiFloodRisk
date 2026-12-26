@@ -44,7 +44,33 @@ says nothing about water there:
 eestifloodrisk locate --lon 26.7261808 --lat 58.3800219
 ```
 
+### Portfolio workbook (synthetic only)
+
+Two more commands show how an Excel list of properties could be processed. **Every
+probability comes from an invented file, so the result says nothing about real buildings.**
+
+```text
+eestifloodrisk portfolio-example --out-dir example
+eestifloodrisk portfolio --input example/portfolio.xlsx --sheet Portfell --map example/map.json --provider example/provider.json --out example/result.xlsx --report example/report.xlsx
+```
+
+The first command writes an invented portfolio, a column map and a provider file. The second
+writes two new files and changes none:
+
+- `result.xlsx`: the same workbook with 30 added columns. For each row they give the invented
+  low, central and high probability for 1, 3, 5, 10, 15, 20 and 30 years, and say whether the
+  values are for the building or an average of its municipality, county or the whole country.
+- `report.xlsx`: counts, averages and a distribution over the rows.
+
+Before anything is written under its final name, the new workbook is compared with the original.
+A workbook with a feature that could not be kept, such as a chart, a comment or a macro, is
+refused. Everything runs on your own computer; nothing is sent or logged. See the
+[limits](docs/limitations.md#of-the-portfolio-workbook).
+
 ## What it will and will not say
+
+This table is about the satellite evidence. The probabilities in the portfolio workbook are
+invented.
 
 | It will say | It will not say |
 |---|---|
@@ -73,7 +99,9 @@ python -m ruff format --check .
 python tools/check_repo.py
 ```
 
-The tests need no network. They show that the code follows the method, not that the method
+The tests need no network. In hosted CI they run under `tools/offline_guard.py`, which stops
+and records any attempt to use it. The largest workbooks are tested only if the environment
+variables `EF028_RUN_A1` and `EF028_RUN_LARGE` are `1`. The tests show that the code follows the method, not that the method
 maps floods correctly.
 
 ## Licence
