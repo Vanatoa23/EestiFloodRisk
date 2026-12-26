@@ -1,0 +1,60 @@
+# Diagnostic for EF-027, not part of the product. Delete the branch after the supervisor's record.
+name: EF-027 Windows stream probe
+
+on:
+  push:
+    branches: [claude/clever-hamilton-f63z13]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13.3"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: probe
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 44844d969cf54a2b829158264caaf01f83817af8
+          path: head
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the unchanged product
+        working-directory: head
+        run: |
+          test "$(git rev-parse HEAD^{tree})" = d3dff8322aa1e3a936828a256b610c5531e198fa
+          python -m pip install --only-binary :all: --require-hashes -r requirements.lock
+          python -m pip install --no-deps --no-build-isolation .
+          cp ../probe/probe/test_windows_stream_probe.py tests/unit/
+          git diff --exit-code
+      - name: Probe without the offline guard
+        working-directory: head
+        run: python -m pytest -q -s -p no:cacheprovider tests/unit/test_windows_stream_probe.py
+      - name: Probe with the offline guard, as in the red run
+        if: always()
+        working-directory: head
+        run: |
+          python tools/offline_guard.py install "$RUNNER_TEMP/offline-guard"
+          python tools/offline_guard.py run -- python -m pytest -q -s -p no:cacheprovider tests/unit/test_windows_stream_probe.py
+      - name: Name the module in which Windows stopped the process
+        if: always()
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'python' } |
+            ForEach-Object { ($_.Message -split "`n" | Select-String 'module name|Exception code|offset') -join ' ; ' } |
+            Group-Object | Format-Table Count, Name -AutoSize -Wrap
+          exit 0
