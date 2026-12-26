@@ -57,8 +57,9 @@ depth, a damage estimate or a statement of safety. Every answer carries these no
 
 Also:
 
-- The tests show that the program reads a file faithfully. The accuracy of the dataset in Estonia
-  has not been checked.
+- The tests use synthetic files only, and show that the program reads those faithfully. They do not
+  show that it reads the real tile correctly. The accuracy of the dataset in Estonia has not been
+  checked.
 - Any file with a matching manifest is read. If it is not the tile recorded in
   [data sources](data-sources.md#historical-water-tile), the answer says that its values are not
   JRC results.

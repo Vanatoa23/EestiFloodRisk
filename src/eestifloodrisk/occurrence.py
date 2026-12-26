@@ -9,6 +9,7 @@ network, and tifffile is imported only when a tile is opened.
 """
 
 import hashlib
+import io
 import json
 import logging
 import math
@@ -18,7 +19,7 @@ import stat
 import sys
 import warnings
 import zlib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -78,6 +79,7 @@ MESSAGES = {
     "LAYOUT": "The tile does not have the expected internal layout.",
     "TILE_DATA": "A block of the tile is missing, too large or damaged.",
     "RESERVED_VALUE": "The tile holds a value with no defined meaning here.",
+    "OUTPUT": "The answer could not be written.",
     "INTERNAL": "The program failed.",
 }
 
@@ -116,8 +118,37 @@ def require(condition: bool, code: str) -> None:
 
 
 def refuse(code: str) -> int:
-    print(f"Cannot give a result. [{code}] {MESSAGES[code]}", file=sys.stderr)
+    """Say why there is no answer. If stderr does not take the line, only the exit code says it."""
+    deliver("stderr", f"Cannot give a result. [{code}] {MESSAGES[code]}\n")
     return 2
+
+
+def deliver(name: str, text: str) -> bool:
+    """Write and flush a whole text to `stdout` or `stderr`. False if any of it was not written."""
+    stream = getattr(sys, name)
+    if stream is None:
+        return False
+    raw = getattr(stream, "buffer", None)
+    try:
+        if isinstance(raw, io.RawIOBase):
+            # Python runs with -u: a write can stop part way without an error, and the text layer
+            # would not notice. A buffer writes the rest or fails. Encoding, escapes and line ends
+            # stay as they are.
+            whole = io.TextIOWrapper(io.BufferedWriter(raw), stream.encoding, stream.errors)
+            whole.write(text)
+            whole.flush()
+            whole.detach().detach()  # leaves the stream open
+        else:
+            stream.write(text)
+            stream.flush()
+    except Exception:  # whatever went wrong, the text is not out
+        # Python would flush again while it shuts down, and report that. Closing the lowest layer
+        # drops the text that still waits above it.
+        setattr(sys, name, None)
+        with suppress(Exception):
+            getattr(raw, "raw", raw).close()
+        return False
+    return True
 
 
 def command(longitude: str, latitude: str, manifest: str, form: str) -> int:
@@ -129,8 +160,7 @@ def command(longitude: str, latitude: str, manifest: str, form: str) -> int:
         return refuse(refusal.code)
     except Exception:  # a traceback could show a path or a coordinate
         return refuse("INTERNAL")
-    print(text, end="")
-    return 0
+    return 0 if deliver("stdout", text) else refuse("OUTPUT")
 
 
 def water_history(longitude: str, latitude: str, manifest: str) -> dict:
@@ -346,7 +376,16 @@ def read_window(record: dict, row: int, column: int) -> list[int]:
 
         reader = BoundedReader(file)
         with reading_metadata(reader):
-            tif = tifffile.TiffFile(reader, name="tile", _multifile=False)
+            # Without the special handling of three formats: it would create or load pages in
+            # numbers that the file decides, before any check here.
+            tif = tifffile.TiffFile(
+                reader,
+                name="tile",
+                _multifile=False,
+                is_lsm=False,
+                is_scanimage=False,
+                is_ndpi=False,
+            )
             # Opening reads the first page. A tag that was skipped there is not absent.
             skipped = frozenset(reported)
             require(None not in skipped, "TIFF_UNREADABLE")
@@ -421,7 +460,9 @@ def check_georeference(page, skipped: frozenset) -> None:
     # Four numbers for each key: name, where the value is (0: here), how many, value.
     # Not page.geotiff_tags, which also fails for faults in tags that are checked later.
     directory = numbers(page, 34735, int) or ()
-    count = directory[3] if len(directory) >= 4 and directory[0] == 1 else 0
+    require(len(directory) >= 4 and directory[0] == 1, "CRS")
+    count = directory[3]
+    require(len(directory) >= 4 * (count + 1), "CRS")  # before the count sizes anything
     keys = [directory[4 * i : 4 * i + 4] for i in range(1, count + 1)]
     for name, value in ((1024, 2), (1025, 1), (2048, 4326)):  # geographic, area, WGS 84
         require([key[1:] for key in keys if key[:1] == (name,)] == [(0, 1, value)], "CRS")
