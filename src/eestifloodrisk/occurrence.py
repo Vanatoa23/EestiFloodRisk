@@ -51,6 +51,10 @@ MAX_PAGES = 16
 MAX_BLOCK = 2_097_152
 PIECE = 1_048_576
 
+# What tifffile 2026.12.12 logs when it leaves out a tag that it cannot read.
+SKIPPED_TAG = "<TiffTag.fromfile> raised"
+SKIPPED_TAG_CODE = re.compile(r"""\(['"]<tifffile\.TiffTag ([0-9]+) @""")
+
 MESSAGES = {
     "USAGE": "The command line is not valid. See --help.",
     "COORDINATE": "A coordinate is not a plain decimal number.",
@@ -298,16 +302,27 @@ class BoundedReader:
 
 @contextmanager
 def quiet():
-    """Keep tifffile's log records and Python's warnings away from stderr."""
+    """Keep tifffile's log records and Python's warnings away from stderr.
+
+    Gives the set of tag codes that tifffile reports as skipped, with None for one it does not name.
+    """
     logger = logging.getLogger("tifffile")
-    before = logger.disabled
-    logger.disabled = True
+    skipped = set()
+
+    def note(record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if message.startswith(SKIPPED_TAG):
+            code = SKIPPED_TAG_CODE.search(message)
+            skipped.add(int(code[1]) if code else None)
+        return False  # the record goes no further
+
+    logger.addFilter(note)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            yield
+            yield skipped
     finally:
-        logger.disabled = before
+        logger.removeFilter(note)
 
 
 @contextmanager
@@ -325,19 +340,22 @@ def reading_metadata(reader: BoundedReader):
 
 def read_window(record: dict, row: int, column: int) -> list[int]:
     """The 35 values around a cell, row by row from the north-west."""
-    with open_regular(record["path"], "TILE") as file, quiet():
+    with open_regular(record["path"], "TILE") as file, quiet() as reported:
         check_file(file, record)
         import tifffile
 
         reader = BoundedReader(file)
         with reading_metadata(reader):
             tif = tifffile.TiffFile(reader, name="tile", _multifile=False)
+            # Opening reads the first page. A tag that was skipped there is not absent.
+            skipped = frozenset(reported)
+            require(None not in skipped, "TIFF_UNREADABLE")
         with reading_metadata(reader):
-            page = check_pages(tif)
-            check_image(page)
-            check_georeference(page)
-            check_nodata(page, reader)
-            offsets, counts = check_layout(page)
+            page = check_pages(tif, skipped)
+            check_image(page, skipped)
+            check_georeference(page, skipped)
+            check_nodata(page, skipped, reader)
+            offsets, counts = check_layout(page, skipped)
         # The colours do not matter here, but tifffile would not decode one kind of them (YCbCr).
         page.photometric, page.subsampling = 1, None
 
@@ -373,7 +391,7 @@ def numbers(page, code: int, kind: type | tuple = (int, float)) -> tuple | None:
     return tuple(value) if all(isinstance(v, kind) for v in value) else ()
 
 
-def check_pages(tif):
+def check_pages(tif, skipped: frozenset):
     """The full-size first page. The others must be reduced copies; they are not used."""
     pages = []
     for index in range(MAX_PAGES + 1):  # len(tif.pages) would follow a chain of any length
@@ -382,12 +400,14 @@ def check_pages(tif):
         except IndexError:
             break
     require(1 <= len(pages) <= MAX_PAGES, "PAGES")
+    require(254 not in skipped, "PAGES")
     require(numbers(pages[0], 254) in (None, (0,)), "PAGES")
     require(all(numbers(page, 254) == (1,) for page in pages[1:]), "PAGES")
     return pages[0]
 
 
-def check_image(page) -> None:
+def check_image(page, skipped: frozenset) -> None:
+    require(skipped.isdisjoint((266, 277, 284, 339)), "IMAGE")  # those that may be absent
     require(numbers(page, 256) == (SIDE,), "IMAGE")  # width
     require(numbers(page, 257) == (SIDE,), "IMAGE")  # height
     require(numbers(page, 277) in (None, (1,)), "IMAGE")  # samples, 1 if absent
@@ -397,7 +417,7 @@ def check_image(page) -> None:
     require(numbers(page, 266) in (None, (1,)), "IMAGE")  # bit order
 
 
-def check_georeference(page) -> None:
+def check_georeference(page, skipped: frozenset) -> None:
     # Four numbers for each key: name, where the value is (0: here), how many, value.
     # Not page.geotiff_tags, which also fails for faults in tags that are checked later.
     directory = numbers(page, 34735, int) or ()
@@ -410,6 +430,7 @@ def check_georeference(page) -> None:
     require(len(scale) == 3, "SCALE")
     require(all(_near(size, 1 / CELLS_PER_DEGREE, 1e-12) for size in scale[:2]), "SCALE")
 
+    require(skipped.isdisjoint((274, 34264)), "ORIGIN")
     tie = numbers(page, 33922) or ()
     require(len(tie) == 6 and tie[:2] == (0, 0), "ORIGIN")
     require(_near(tie[3], 20, 1e-9) and _near(tie[4], 60, 1e-9), "ORIGIN")
@@ -421,7 +442,8 @@ def _near(value: float, expected: float, tolerance: float) -> bool:
     return abs(value - expected) <= tolerance  # false for NaN
 
 
-def check_nodata(page, reader: BoundedReader) -> None:
+def check_nodata(page, skipped: frozenset, reader: BoundedReader) -> None:
+    require(42113 not in skipped, "NODATA")
     tag = page.tags.get(42113)
     if tag is None:
         return
@@ -430,10 +452,11 @@ def check_nodata(page, reader: BoundedReader) -> None:
     require(reader.read(tag.count).rstrip(b"\0 ") == b"255", "NODATA")
 
 
-def check_layout(page) -> tuple[tuple, tuple]:
+def check_layout(page, skipped: frozenset) -> tuple[tuple, tuple]:
     """Offset and length of every block."""
     require(numbers(page, 322) == (TILE,) and numbers(page, 323) == (TILE,), "LAYOUT")
     require(numbers(page, 259) == (8,), "LAYOUT")  # compression
+    require(317 not in skipped, "LAYOUT")
     require(numbers(page, 317) in (None, (1,), (2,)), "LAYOUT")  # predictor
     offsets, counts = numbers(page, 324, int) or (), numbers(page, 325, int) or ()
     require(len(offsets) == len(counts) == ACROSS * ACROSS, "LAYOUT")
