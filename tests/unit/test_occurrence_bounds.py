@@ -18,23 +18,60 @@ MIB = 1024 * 1024
 OUTPUT_LINE = "Cannot give a result. [OUTPUT] The answer could not be written.\n"
 LINUX = pytest.mark.skipif(sys.platform != "linux", reason="needs a Linux device or limit")
 
-# Sets up the two streams from inside, then runs the program as `python -m` would.
-STREAMS = r"""
-import os, runpy, sys
+# Sets up the two streams from inside. On Windows no descriptor is closed: NumPy stops the process
+# while it loads if one is (amendment A4, probe record P2).
+SETUP = r"""
+import os, sys
 
 for number, name, how in ((1, "stdout", sys.argv[1]), (2, "stderr", sys.argv[2])):
     if how == "missing":
-        os.close(number)
+        if sys.platform != "win32":
+            os.close(number)
         setattr(sys, name, None)
         setattr(sys, "__" + name + "__", None)
     elif how == "closed":  # closed after start: the stream object is still there
-        os.close(number)
+        if sys.platform == "win32":  # every write fails on a descriptor opened for reading
+            spare = os.open(os.devnull, os.O_RDONLY)
+            os.dup2(spare, number)
+            os.close(spare)
+        else:
+            os.close(number)
+"""
+
+# Then runs the program as `python -m` would.
+STREAMS = (
+    SETUP
+    + r"""
+import runpy
+
 sys.argv = ["eestifloodrisk", *sys.argv[3:]]
 runpy.run_module("eestifloodrisk", run_name="__main__", alter_sys=True)
 """
+)
+
+# Or, for the controls, a program without the product: it loads NumPy, as the product later does,
+# and tells the other stream what became of the one that was set up.
+TRIVIAL = (
+    SETUP
+    + r"""
+import numpy
+
+number, name, other = (1, "stdout", "stderr") if sys.argv[1] != "pipe" else (2, "stderr", "stdout")
+state = "no stream"
+if getattr(sys, name) is not None:
+    try:
+        os.write(number, b"x")
+        state = "written"
+    except OSError:
+        state = "write fails"
+getattr(sys, other).write(state + "\n")
+"""
+)
 
 
-def emit(arguments, out="pipe", err="pipe", unbuffered=False, folder=None, limit=None):
+def emit(
+    arguments, out="pipe", err="pipe", unbuffered=False, folder=None, limit=None, program=STREAMS
+):
     """out, err: pipe, file, full, gone (a pipe nobody reads), missing (as when the program is
     started without it) or closed (its descriptor is closed after start)."""
     handles, streams = [], {}
@@ -51,7 +88,7 @@ def emit(arguments, out="pipe", err="pipe", unbuffered=False, folder=None, limit
         else:
             streams[name] = subprocess.PIPE
     environment = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
-    command = [sys.executable, *(["-u"] if unbuffered else []), "-c", STREAMS, out, err]
+    command = [sys.executable, *(["-u"] if unbuffered else []), "-c", program, out, err]
     options = {}
     if limit is not None:
         import resource
@@ -293,3 +330,13 @@ def test_output_failure_without_stderr(good, out, err):
 def test_an_answer_does_not_need_stderr(good, err):
     done = emit(good.arguments("json"), err=err)
     assert (done.code, done.out) == (0, good.expected["json"])
+
+
+@pytest.mark.parametrize("how", ["missing", "closed"])
+@pytest.mark.parametrize("name", ["stdout", "stderr"])
+def test_the_stream_setup_without_the_product(name, how):
+    setup = {"out" if name == "stdout" else "err": how}
+    done = emit([], program=TRIVIAL, **setup)
+    state = "no stream\n" if how == "missing" else "write fails\n"
+    expected = (0, "", state) if name == "stdout" else (0, state, "")
+    assert (done.code, done.out, done.err) == expected
