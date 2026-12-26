@@ -38,17 +38,10 @@ jobs:
           test "$(git rev-parse HEAD^{tree})" = d3dff8322aa1e3a936828a256b610c5531e198fa
           python -m pip install --only-binary :all: --require-hashes -r requirements.lock
           python -m pip install --no-deps --no-build-isolation .
-          cp ../probe/probe/test_windows_stream_probe.py tests/unit/
           git diff --exit-code
-      - name: Probe without the offline guard
+      - name: Import probe
         working-directory: head
-        run: python -m pytest -q -s -p no:cacheprovider tests/unit/test_windows_stream_probe.py
-      - name: Probe with the offline guard, as in the red run
-        if: always()
-        working-directory: head
-        run: |
-          python tools/offline_guard.py install "$RUNNER_TEMP/offline-guard"
-          python tools/offline_guard.py run -- python -m pytest -q -s -p no:cacheprovider tests/unit/test_windows_stream_probe.py
+        run: python ../probe/probe/import_probe.py
       - name: Name the module in which Windows stopped the process
         if: always()
         shell: pwsh
