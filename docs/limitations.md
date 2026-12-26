@@ -37,6 +37,37 @@
   about water indoors, damage, use or value.
 - **Dates of sources.** Terrain, buildings and imagery come from different years.
 
+## Of the portfolio workbook
+
+- **Synthetic only.** Every probability comes from an invented file. No real portfolio has been
+  processed, and no real probability source exists here.
+- **Size.** At most 40,000 data rows, 2,000,000 cells (rows times columns of every sheet, with
+  the 30 added columns) and 20 MB. A larger workbook is refused, never cut.
+- **Refused features.** Macros, charts, images, comments, pivot tables, external links, custom
+  document properties and sensitivity labels, text with mixed formatting inside a cell, dynamic
+  arrays, sparklines and some newer validation and formatting rules. Real bank files often hold
+  some of these. A file saved by LibreOffice can hold empty parts of this kind.
+- **Excel.** The tests use generated files. No result has been opened in Excel yet.
+- **Changed on purpose, with a warning.** Saved formula results are removed and calculated again
+  on opening. The calculation chain, printer settings, thumbnails and "ignored error" marks are
+  dropped. Numbers with more than 17 digits are rounded. Formulas that refer to a whole row now
+  include the added columns.
+- **Dropped without a warning.** Excel's marks of the last save: revision numbers, program name
+  and version, the saved folder path, feature lists, recently used colours and the saving time.
+  From the file properties also Company, Manager, the template, the total editing time and the
+  other fields of `docProps/app.xml`. Title, subject, author, keywords, category and comments are
+  kept. A workbook with a base address for its links (`HyperlinkBase`) is refused, because its
+  relative links would lead elsewhere.
+- **Shared formulas.** Excel can store a filled-down formula once for many cells. The output has
+  the full formula in every cell. If the program cannot tell for certain what Excel shows in a
+  cell, the workbook is refused. This applies, for example, to a reference that would leave the
+  sheet, a range whose corners would change places, and references to table columns.
+- **Matching is exact.** Only capital letters and spaces are ignored: `Tartu` is not
+  `Tartu linn`.
+- **An average is not a building.** A municipality, county or national value describes a random
+  building of that area. The report gives averages of rows, not a portfolio loss or a joint
+  probability.
+
 ## Do not use it for
 
 Emergency decisions, warnings, insurance, property valuation, construction or navigation.

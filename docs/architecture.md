@@ -9,7 +9,8 @@ applies only to results produced after it.
 > does it compare with a reference date, what gauge and terrain context is available,
 > and how trustworthy is that evidence?
 
-The product does **not** estimate flood probability, water depth, damage or loss.
+The product does **not** estimate flood probability, water depth, damage or loss. The
+[portfolio workbook](#portfolio-workbook-synthetic) carries invented probabilities only.
 
 ## Pilot region (frozen)
 
@@ -47,11 +48,41 @@ A step that cannot produce a valid value returns "unknown" with a reason or stop
 an error. No step substitutes, interpolates or defaults to "dry". A failed real-data
 request never falls back to synthetic data.
 
+## Portfolio workbook (synthetic)
+
+EF-028 proves a workbook flow, not a flood estimate. It is separate from the satellite
+evidence above and shares no data with it.
+
+```text
+.xlsx, column map, invented provider file
+  -> size, ZIP and XML checks                              reject before the workbook is opened
+  -> allowlist of parts, elements and attributes           reject what could not be kept
+  -> column map, provider file, sheet, row and cell limits reject if incomplete or too large
+  -> basis per row: building, municipality, county, nation national average if contradictory
+  -> 30 added columns, saved under a temporary name
+  -> comparison of every cell and setting with the input   no output if anything differs
+  -> report, calculated from the saved output
+  -> both files get their final names                      both or neither
+```
+
+| Module | Task |
+|---|---|
+| `workbook.py` | Read and check the package, put back what openpyxl changes, compare |
+| `portfolio.py` | Paths, column map, provider file, row rules, added columns, output files |
+| `portfolio_report.py` | The report workbook |
+| `portfolio_example.py` | The invented example |
+
+The provider file must declare its data as `SYNTHETIC`, and every row and report sheet carries
+the label `SYNTHETIC - NOT A REAL ESTIMATE`. Probabilities are copied, never calculated,
+clipped or repaired. A range without a central value stays without one.
+
 ## Technology
 
 - Python 3.12, with dependencies locked by hash.
 - NumPy for arrays. Raster, projection and geometry libraries (Rasterio, PyProj,
   Shapely) are added only in the milestone that first needs them.
+- openpyxl for `.xlsx` files. It drops what it does not know, so the package reads the XML
+  itself before and after.
 - No database, server, paid service, paid basemap or trained model.
 - Mandatory tests run offline on synthetic data.
 
@@ -68,6 +99,9 @@ request never falls back to synthetic data.
 | EF-060 | Accessible interactive viewer | Complete journey on desktop and mobile |
 | EF-070 | Scientific validation report | Holdout evaluation or documented insufficiency |
 | EF-080 | Public research preview | All gates above |
+
+EF-028 adds the synthetic portfolio workbook beside this sequence. Its gate is that the
+original content is kept and that no invented number can pass for an estimate.
 
 EF-010 is a demonstration on invented numbers. The first result about a real place is
 EF-040.
