@@ -52,8 +52,16 @@
   on opening. The calculation chain, printer settings, thumbnails and "ignored error" marks are
   dropped. Numbers with more than 17 digits are rounded. Formulas that refer to a whole row now
   include the added columns.
-- **Changed without a warning.** Excel's own marks of the last save, such as revision numbers and
-  the program version, are not kept. A stored row height becomes a fixed one.
+- **Dropped without a warning.** Excel's marks of the last save: revision numbers, program name
+  and version, the saved folder path, feature lists, recently used colours and the saving time.
+  From the file properties also Company, Manager, the template, the total editing time and the
+  other fields of `docProps/app.xml`. Title, subject, author, keywords, category and comments are
+  kept. A workbook with a base address for its links (`HyperlinkBase`) is refused, because its
+  relative links would lead elsewhere.
+- **Shared formulas.** Excel can store a filled-down formula once for many cells. The output has
+  the full formula in every cell. If the program cannot tell for certain what Excel shows in a
+  cell, the workbook is refused. This applies, for example, to a reference that would leave the
+  sheet, a range whose corners would change places, and references to table columns.
 - **Matching is exact.** Only capital letters and spaces are ignored: `Tartu` is not
   `Tartu linn`.
 - **An average is not a building.** A municipality, county or national value describes a random

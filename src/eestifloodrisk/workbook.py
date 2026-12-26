@@ -18,7 +18,6 @@ from posixpath import dirname, join, normpath, split
 from xml.parsers import expat
 
 from openpyxl.cell.cell import Cell, MergedCell
-from openpyxl.formula.translate import Translator
 from openpyxl.styles.cell_style import StyleArray
 from openpyxl.styles.differential import DifferentialStyle
 from openpyxl.styles.numbers import BUILTIN_FORMATS
@@ -27,6 +26,7 @@ from openpyxl.utils.datetime import from_ISO8601, to_excel
 from openpyxl.utils.indexed_list import IndexedList
 from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.workbook.properties import CalcProperties
+from openpyxl.worksheet.dimensions import ColumnDimension, RowDimension
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.header_footer import HeaderFooterItem
 from openpyxl.xml.functions import Element
@@ -488,6 +488,7 @@ class Package:
         self._read_types()
         self.kinds = {}  # part: kind
         self.strings, self.sheets, self.tree = [], [], None
+        self.properties = {}
         self.formats, self.formatting, self.style_moves = ["General"], [], {}
         self.formulas = self.long_numbers = self.row_references = self.ignored_errors = False
         self._walk()
@@ -706,6 +707,8 @@ class Package:
             xml |= self._type(part).endswith(("+xml", "/xml"))
             if xml and kind in (None, "app", "core", "theme", "calcChain"):
                 parser = _parser()
+                if kind in ("app", "core"):
+                    self._note_properties(parser)
                 try:
                     for chunk in self._chunks(part):
                         parser.Parse(chunk, False)
@@ -713,14 +716,28 @@ class Package:
                 except expat.ExpatError:
                     raise RefusalError("INPUT_FORMAT") from None
 
+        self._feature |= bool(self.properties.get("HyperlinkBase"))  # openpyxl would drop it
+
+    def _note_properties(self, parser) -> None:
+        """Keep the texts of the document properties, such as the title, by their local names."""
+        path = []
+
+        def text(data):
+            if len(path) > 1:
+                self.properties[path[1]] = self.properties.get(path[1], "") + data
+
+        parser.StartElementHandler = lambda name, _: path.append(name.rpartition(" ")[2])
+        parser.EndElementHandler = lambda _: path.pop()
+        parser.CharacterDataHandler = text
+
     # Rows
 
     def rows(self, sheet: Sheet):
         """Yield (row number, attributes, cells), a cell being (column, style, kind, value).
 
         Kinds: n number (as written), s text, b boolean, e error, d ISO date, f formula,
-        F dependent of a shared formula (translator, place), a array formula (range, formula),
-        and None for a cell without content.
+        F dependent of a shared formula (its SharedFormula, formula, or None if it cannot be moved),
+        a array formula (range, formula), and None for a cell without content.
         """
         reader = _Reader(_SHEET, "worksheet", stream="row")
         sheet.merged, sheet.arrays, shared, last = [], [], {}, 0
@@ -766,7 +783,9 @@ class Package:
             style = 0 if style is None else _whole(style, styles)
             kind = value = None
             if children:
-                kind, value = self._content(a.get("t", "n"), children, place, shared, sheet)
+                kind, value = self._content(
+                    a.get("t", "n"), children, (index, column), shared, sheet
+                )
             cells.append((column, style, kind, value))
         return index, attributes, cells
 
@@ -812,10 +831,12 @@ class Package:
         if kind == "shared":
             key = node[1].get("si")
             if key in shared and not text:
-                return "F", (shared[key], place)
-            if key is None or key in shared or not text or place is None:
+                moved = shared[key].at(*place)
+                self._feature |= moved is None
+                return "F", (shared[key], moved)
+            if key is None or key in shared or not text:
                 raise RefusalError("INPUT_FORMAT")
-            shared[key] = Translator(f"={text}", place)
+            shared[key] = SharedFormula(text, place, area(node[1].get("ref")))
         elif kind != "normal":  # a data table
             self._feature = True
         return "f", text
@@ -884,6 +905,163 @@ _WHOLE_ROWS = re.compile(r"(?<![\w.$:])\$?[0-9]+\s*:\s*\$?[0-9]+(?![\w.:])")
 def refers_to_rows(formula: str) -> bool:
     """Whether a formula holds a reference to whole rows, such as 2:2 or $1:$3."""
     return ":" in formula and bool(_WHOLE_ROWS.search(_NOT_REFERENCES.sub("''", formula)))
+
+
+# --- Shared formulas. The file holds only the first one; the others are the same, but moved. ---
+
+_PIECES = re.compile(
+    r"""(?P<text>"(?:[^"]|"")*")
+    |(?P<sheet>'(?:[^']|'')+'!)
+    |(?P<error>\#(?:REF!|N/A|DIV/0!|NAME\?|NULL!|NUM!|VALUE!|SPILL!|CALC!))(?![\w$'])
+    |(?P<lines>\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?[0-9]{1,7}:\$?[0-9]{1,7})(?![\w.$\\?!(])
+    |(?P<number>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?![\w.$\\?!(])
+    |(?P<word>[\w.$\\?]+)
+    |(?P<operator>[-+*/^&=<>%(),;{}:\s])""",
+    re.VERBOSE,
+)
+_REFERENCE = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)", re.ASCII)
+_LINE = re.compile(r"(\$?)([A-Za-z]*)([0-9]*)", re.ASCII)
+_PLAIN_NAME = re.compile(r"[^\W\d][\w.]*")
+_SHEET_RANGE = re.compile(r":[^\W\d][\w.]*!")
+
+
+class SharedFormula:
+    """The first formula of a group, cut into fixed texts and references.
+
+    A formula with anything that is not known here for certain is not moved, but refused.
+    """
+
+    def __init__(self, text: str, place: tuple, cells: tuple):
+        self.text, self.place, self._cells = text, place, cells
+        self._parts = _cut(text)
+
+    def at(self, row: int, column: int) -> str | None:
+        """The formula of another cell of the group, or None if that is not certain."""
+        top, left, bottom, right = self._cells
+        if self._parts is None or not (top <= row <= bottom and left <= column <= right):
+            return None
+        down, across = row - self.place[0], column - self.place[1]
+        result, before = [], None
+        for part in self._parts:
+            if type(part) is str:
+                result.append(part)
+                continue
+            row, column, joined = part
+            text, corner = "", []
+            for fixed, number, step, limit in (
+                (*column, across, MAX_COLUMN),
+                (*row, down, MAX_ROW),
+            ):
+                if number:
+                    number += 0 if fixed else step
+                    if not 1 <= number <= limit:
+                        return None  # past the edge of the sheet
+                    text += fixed + (
+                        get_column_letter(number) if limit == MAX_COLUMN else str(number)
+                    )
+                corner.append(number)
+            if joined and (corner[0] < before[0] or corner[1] < before[1]):
+                return None  # the corners changed places, and Excel would show them in order
+            before = corner
+            result.append(text)
+        return "".join(result)
+
+
+def _cut(text: str) -> list | None:
+    """Fixed texts, and references as ((row fixed, row), (column fixed, column), joined).
+
+    A row or column that a reference does not name is 0. Joined means that this reference and
+    the one before it are the corners of one range. None: not everything is understood.
+    """
+    parts, end = [], 0
+    kinds, colon = [], False  # kinds of the pieces so far; whether the last one was a colon
+    for match in _PIECES.finditer(text):
+        kind, piece, start = match.lastgroup, match[0], end
+        if match.start() != start:
+            return None
+        end = match.end()
+        after = text[end : end + 1]
+        previous = kinds[-1] if kinds else ""
+        if previous == "sheet" and kind not in ("word", "lines", "error"):
+            return None
+        rest = text[end:].lstrip() if kind in ("word", "number") else ""
+        ranged = colon or rest.startswith(":")
+        if kind == "number" and ranged:
+            return None
+        if kind == "lines":
+            pair = []
+            for line in piece.split(":"):
+                fixed, letters, digits = _LINE.fullmatch(line).groups()
+                column = _COLUMNS.get(letters.upper(), 0)
+                row = int(digits or 0)
+                if not column and not 1 <= row <= MAX_ROW:
+                    return None
+                pair.append(((fixed, row), (fixed, column)))
+            parts += [(*pair[0], False), ":", (*pair[1], True)]
+        elif kind == "word":
+            found = _REFERENCE.fullmatch(piece)
+            if after == "!":
+                if found or previous == "sheet" or not _PLAIN_NAME.fullmatch(piece):
+                    return None  # Excel puts such a sheet name between quotes
+                kind = "sheetname"
+                parts.append(piece)
+            elif after == "(":
+                if previous == "sheet" or not _PLAIN_NAME.fullmatch(piece):
+                    return None
+                parts.append(piece)
+            elif found:
+                column, row = _COLUMNS.get(found[2].upper(), 0), int(found[4][:8])
+                if not column or found[4][0] == "0" or row > MAX_ROW or rest.startswith("("):
+                    return None
+                joined = kinds[-2:] == ["reference", ":"] and text[start - 1] == ":"
+                parts.append(((found[3], row), (found[1], column), joined))
+                kind = "reference"
+            elif "$" in piece or piece[0].isdigit() or piece[0] == ".":
+                return None
+            else:
+                if ranged and piece.upper() in _COLUMNS and not _SHEET_RANGE.match(text, end):
+                    return None
+                parts.append(piece)
+        else:
+            parts.append(piece)
+        if kind == "operator" and piece.isspace():
+            continue
+        colon = piece == ":"
+        kinds.append(":" if colon else kind)
+        if kind == "sheetname":
+            parts.append("!")
+            end += 1
+            kinds[-1] = "sheet"
+    return parts if end == len(text) and kinds[-1:] != ["sheet"] else None
+
+
+_MOVABLE = re.compile(
+    r"""("(?:[^"]|"")*"|'(?:[^']|'')*')
+    |(?<![\w.$\\?])(?:(\$?)([A-Z]{1,3})(\$?)([0-9]{1,7})|(\$?)([A-Z]{1,3}):(\$?)([A-Z]{1,3})
+    |(\$?)([0-9]{1,7}):(\$?)([0-9]{1,7}))(?![\w.$\\?!(])""",
+    re.VERBOSE | re.IGNORECASE,
+)
+
+
+def relative(formula: str, place: tuple) -> str:
+    """A formula with distances in place of references. It is equal in all cells of a group.
+
+    This does not use SharedFormula, so that the check of the output can find its mistakes.
+    """
+
+    def distance(match):
+        if match[1]:
+            return match[1]
+        result = []
+        for fixed, name in zip(match.groups()[1::2], match.groups()[2::2], strict=True):
+            if name is not None:
+                letters = name.isalpha()
+                number = _COLUMNS.get(name.upper(), 0) if letters else int(name)
+                number -= 0 if fixed else place[letters]
+                result.append(f"<{fixed}{'RC'[letters]}{number}>")
+        return "".join(result)
+
+    return _MOVABLE.sub(distance, formula)
 
 
 # --- Values as openpyxl must hold them, so that it writes them without loss ---
@@ -970,6 +1148,33 @@ class _RawFormat(DifferentialStyle):
         return _element(self.raw)
 
 
+class _RawRow(RowDimension):
+    """A row with the height and marks of the file. openpyxl drops the height 0 and adds marks."""
+
+    def __iter__(self):
+        for name, value in super().__iter__():
+            if name not in ("ht", "customHeight", "s", "customFormat"):
+                yield name, value
+        if self.styled:  # otherwise Excel ignores the format of the row
+            yield "s", str(self.style_id)
+            yield "customFormat", "1"
+        for name, value in zip(("ht", "customHeight"), self.raw, strict=True):
+            if value is not None:
+                yield name, value
+
+
+class _RawColumn(ColumnDimension):
+    """Columns with the width and the marks of the file, for the same reason."""
+
+    def __iter__(self):
+        for name, value in super().__iter__():
+            if name not in ("width", "customWidth"):
+                yield name, value
+        for name, value in zip(("width", "customWidth"), self.raw, strict=True):
+            if value is not None:
+                yield name, value
+
+
 def _element(node: list):
     element = Element(node[0], node[1])
     element.text = node[2] or None
@@ -996,6 +1201,13 @@ def restore(book, package: Package) -> None:
                 if dimension._style is not None:
                     old = dimension._style.xfId
                     dimension._style.xfId = package.style_moves.get(old, 0)
+        for node in original.parts("cols"):
+            for _, attributes, _, _ in node[3]:
+                dimension = sheet.column_dimensions[get_column_letter(int(attributes["min"]))]
+                dimension.__class__ = _RawColumn
+                dimension.raw = attributes.get("width"), attributes.get("customWidth")
+        if not original.parts("pageMargins"):
+            sheet.page_margins = None  # openpyxl would write margins of its own
         for node in original.parts("headerFooter"):
             for name, _, text, _ in node[3]:
                 setattr(sheet.HeaderFooter, name, _RawHeader(text))
@@ -1006,6 +1218,8 @@ def restore(book, package: Package) -> None:
             kept = {k: v for k, v in attributes.items() if ":" not in k}
             owner = book if scope is None else book.worksheets[scope]
             owner.defined_names.add(DefinedName(**kept, attr_text=text))
+    if not package.properties.get("creator"):
+        book.properties.creator = None  # openpyxl would name itself as the author
     if book.calculation is None:
         book.calculation = CalcProperties()
     book.calculation.fullCalcOnLoad = True
@@ -1015,7 +1229,12 @@ def _restore_cells(sheet, original: Sheet, package: Package, styles: list) -> No
     # openpyxl keeps the cells in the order of the file and adds others after them.
     stored = iter(sheet._cells.items())
     count = 0
-    for row, _, cells in package.rows(original):
+    for row, attributes, cells in package.rows(original):
+        dimension = sheet.row_dimensions.get(row)
+        if dimension is not None:
+            dimension.__class__ = _RawRow
+            dimension.raw = attributes.get("ht"), attributes.get("customHeight")
+            dimension.styled = _true(attributes.get("customFormat"))
         for column, style, kind, value in cells:
             place, cell = next(stored)
             if place != (row, column):
@@ -1035,6 +1254,8 @@ def _restore_cells(sheet, original: Sheet, package: Package, styles: list) -> No
                     cell._value = _storable(value)
                 elif cell._value is None:
                     cell._value = value
+            elif kind == "F":
+                _set_formula(cell, kind, value)
             elif kind is None and type(cell) is Cell:
                 cell._value = "" if cell.hyperlink else None
                 cell.data_type = "n"
@@ -1056,14 +1277,14 @@ def _set_formula(cell: Cell, kind: str, value) -> None:
     if kind == "f":
         cell._value = f"={value}"
     elif kind == "F":
-        cell._value = value[0].translate_formula(value[1])
+        cell._value = f"={value[1]}"
     elif kind == "a":
         cell._value = ArrayFormula(ref=value[0], text=f"={value[1]}")
 
 
 # --- Comparing the saved file with the original ---
 
-_ROW_SETTINGS = ("hidden", "outlineLevel", "collapsed", "thickTop", "thickBot")
+_ROW_SETTINGS = ("hidden", "outlineLevel", "collapsed", "thickTop", "thickBot", "customHeight")
 
 
 def _true(text: str | None) -> bool:
@@ -1088,19 +1309,25 @@ def _content_rows(package: Package, sheet: Sheet, end: int, extra: list | None =
             elif kind == "s":
                 value = decoded(value.replace("\r", "_x000D_"))
             elif kind == "F":
-                kind, value = "f", value[0].translate_formula(value[1])[1:]
+                first, value = value
+                if relative(value, (index, column)) != relative(first.text, first.place):
+                    value = None  # moved wrongly, so it equals nothing in the other file
+                kind = "f"
             elif kind == "d":
                 value = to_excel(from_ISO8601(value))
             result.append((column, kind, value, code))
         settings = [name for name in _ROW_SETTINGS if _true(attributes.get(name))]
-        height = float(attributes.get("ht") or 0)
-        if result or settings or height:
+        height = attributes.get("ht")
+        height = None if height is None else float(height)  # 0 is a height too
+        if result or settings or height is not None or _true(attributes.get("customFormat")):
             settings = [(name, attributes[name].replace("true", "1")) for name in settings]
+            if _true(attributes.get("customFormat")):
+                settings.append(("s", formats[int(attributes.get("s", 0))]))
             yield index, height, settings, result
 
 
 _COMPUTED = frozenset(
-    "count manualBreakCount r:id outlineLevelCol customWidth xml:space activeTab style "
+    "count manualBreakCount r:id outlineLevelCol xml:space activeTab "
     "filterPrivacy defaultThemeVersion date1904".split()  # date1904 has its own check
 )
 
@@ -1164,14 +1391,20 @@ def _rules(package: Package, sheet: Sheet) -> dict:
     return result
 
 
-def _columns(sheet: Sheet) -> list:
-    """Column settings, without those that say nothing."""
+def _columns(package: Package, sheet: Sheet) -> list:
+    """Column settings, without those that say nothing. A width of 0 says something."""
     result = []
     for node in sheet.parts("cols"):
-        for name, attributes, _, _ in node[3]:
-            kept = {k: v for k, v in attributes.items() if _true(v) and k not in _COMPUTED}
-            if kept.keys() - {"min", "max"} or "style" in attributes:
-                result.append([name, kept, "", []])
+        for _, attributes, _, _ in node[3]:
+            kept = {k: v.replace("true", "1") for k, v in attributes.items() if _true(v)}
+            kept.pop("style", None)
+            if "width" in attributes:
+                kept["width"] = float(attributes["width"])
+            code = package.formats[int(attributes.get("style", 0))]
+            if code != package.formats[0]:
+                kept["style"] = code
+            if kept.keys() - {"min", "max"}:
+                result.append(kept)
     return result
 
 
@@ -1184,8 +1417,9 @@ _SETTINGS = (
 def _same_settings(old: Package, a: Sheet, new: Package, b: Sheet) -> bool:
     if sorted(a.merged) != sorted(b.merged) or _links(a) != _links(b):
         return False
-    groups = [(_columns(a), _columns(b))]
-    groups += [(a.parts(name), b.parts(name)) for name in _SETTINGS if a.parts(name)]
+    if _columns(old, a) != _columns(new, b):
+        return False
+    groups = [(a.parts(name), b.parts(name)) for name in _SETTINGS if a.parts(name)]
     protection = [n for n in a.parts("sheetProtection") if _true(n[1].get("sheet"))]
     groups.append((protection, b.parts("sheetProtection")))
     rules = _rules(old, a), _rules(new, b)
@@ -1203,7 +1437,16 @@ def _same_settings(old: Package, a: Sheet, new: Package, b: Sheet) -> bool:
     )
 
 
+_DESCRIPTION = frozenset(
+    "category contentStatus creator description identifier keywords language lastModifiedBy "
+    "revision subject title version".split()
+)
+
+
 def _same_book(old: Package, new: Package) -> bool:
+    properties = [{k: v for k, v in p.properties.items() if k in _DESCRIPTION} for p in (old, new)]
+    if properties[0] != properties[1]:
+        return False
     if [(s.name, s.state) for s in old.sheets] != [(s.name, s.state) for s in new.sheets]:
         return False
     names = [
