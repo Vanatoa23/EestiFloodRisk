@@ -1,10 +1,11 @@
 # Data sources and permissions
 
 The inventory and permissions were checked against the providers' pages on 23 December
-2026 and updated on 25 December 2026. Small official extracts have
-been downloaded for private checks; none of them is in this repository or has been
-redistributed, and no product code in this repository runs on real data. See
-[Downloads so far](#downloads-so-far).
+2026 and updated on 25 December 2026; the historical water tile was added on 26 December
+2026. Small official extracts have been downloaded for private checks; none of them is in this
+repository or has been redistributed. One command, `water-history`, is made to read real data: the
+[historical water tile](#historical-water-tile), from a local copy. No other product code runs on
+real data. See [Downloads so far](#downloads-so-far).
 
 ## Inventory
 
@@ -14,16 +15,51 @@ redistributed, and no product code in this repository runs on real data. See
 | Terrain | [Land and Spatial Development Board, elevation data](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data-p308.html) | DTM grids of 1, 5, 10 and 25 m; EPSG:3301; EH2000; latest models from 2021–2024 laser scanning | Map sheet and flight date for the pilot; accuracy statement |
 | Hydrography, land cover, buildings | [Estonian Topographic Database](https://geoportaal.maaruum.ee/eng/Spatial-Data/Estonian-Topographic-Database/Download-Topographic-Data-p618.html) | Free download, frequent updates; a bounded extract works for the river outline | Bounded extract for land cover and buildings, class definitions, building footprint semantics, edition, picture dates |
 | Optical imagery | [Copernicus Sentinel-2 L2A](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html) | B03 and B08 at 10 m; reflectance scale changed with baseline 04.00 | Whether a qualifying pair exists; bounded access without charge |
+| Historical water | [JRC Global Surface Water v1.5, occurrence](#historical-water-tile) | How often water was observed, March 1984 to December 2024; 0.00025 degree cells; EPSG:4326 | Accuracy in Estonia |
 | Radar imagery | Copernicus Sentinel-1 | Later, independent method | Entire processing chain |
 | Hazard maps | Official Estonian flood-hazard maps | External comparison only | Scenario, vintage, reuse terms |
 
 National files, such as the full 5 m terrain model, are out of scope. Only small
-extracts are requested.
+extracts are requested. The historical water tile is the one exception.
+
+## Historical water tile
+
+| Property | Value |
+|---|---|
+| Dataset | JRC Global Surface Water, edition v1.5, layer "occurrence", March 1984 to December 2024 |
+| Tile | 20E_60N, 58,922,360 bytes |
+| Address | <https://s3.waw4-1.cloudferro.com/swift/v1/global-surface-water/download2024/Aggregated/VER1-5/occurrence/occurrence_20E_60N_v1_5_2024.tif> |
+| SHA-256 | `69bb2c6ea7f0ebb815b9d3fa3c29ba593f2cc430f9ca6615f7c8650190c50881`. This is the project's own record; the publisher gave no checksum |
+| Last changed by the publisher | 10 November 2026, 14:42:13 GMT |
+| Values | 0: no water recorded. 1 to 100: water recorded, in percent. 255: no data. Any other value is refused |
+| Meaning and terms | [Data Users Guide v5](https://storage.googleapis.com/water-world/downloads_ancillary/DataUsersGuidev2024_v.5.pdf): method on page 3, values on page 4, ice on page 7, terms on page 18 |
+| Terms | Free of charge, without restriction of use, with acknowledgement of the source |
+| Attribution | Source: EC JRC/Google |
+| Citation | Pekel et al. (2016), Nature 540, 418-422, doi:10.1038/nature20584 |
+
+The tile and its manifest are kept outside this repository, and no value from it is published
+here. The tests use invented files only.
+
+`water-history` needs a manifest: a UTF-8 JSON file of at most 16 KiB with exactly these fields.
+
+| Field | Value |
+|---|---|
+| `manifest_version` | 1 |
+| `path` | Absolute path of the local tile |
+| `bytes` | Size of the tile |
+| `sha256` | SHA-256 of the tile, 64 hexadecimal digits |
+| `source_url` | The address above |
+| `edition` | `v1.5` |
+| `retrieved_at` | Date of the download, as YYYY-MM-DD |
+
+The program stops if the size or the digest of the file differs from the manifest. If they match but
+the file is not the tile in the table above, the answer starts with a warning.
 
 ## Downloads so far
 
 As of 25 December 2026, the following small official extracts have been downloaded for
-private checks. None of them is in this repository or has been redistributed.
+private checks. None of them is in this repository or has been redistributed. The
+[historical water tile](#historical-water-tile) is held separately and is described above.
 
 | What | Source | Downloaded | Used for |
 |---|---|---|---|
@@ -67,6 +103,7 @@ Three questions are decided separately for each dataset.
 | River stage, historical daily series and hourly series | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), listed under CC BY 4.0 |
 | Yearbooks, hydrological and bog | Yes | Yes, with attribution | Yes, with attribution | [Hydrological monitoring dataset](https://keskkonnaportaal.ee/et/avaandmed/hudroloogilise-seire-andmestik), which lists yearbooks under CC BY 4.0; the online yearbook pages themselves carry no licence note |
 | Ice observations | Unresolved | Unresolved | Unresolved | The [service description](https://jaakaart.envir.ee/geoserver/wfs?service=WFS&version=2.0.0&request=GetCapabilities) of the inland-ice map puts layers without terms of their own under CC BY 4.0, but it looks unmaintained and some readings come from volunteers, so it is not clear that this covers them; station ice observations have not been examined; daily coverage of the reach is not verified |
+| Historical water tile | Yes, with acknowledgement | Unresolved | Unresolved | [Data Users Guide v5](https://storage.googleapis.com/water-world/downloads_ancillary/DataUsersGuidev2024_v.5.pdf), page 18: free of charge, without restriction of use, with acknowledgement. This project neither shares the tile nor publishes values from it, so the other two questions have not been decided |
 | Hazard maps | Unresolved | Unresolved | Unresolved | Not yet examined |
 
 "Unresolved" counts as "no". The decision is checked at each step it governs: before
@@ -82,6 +119,7 @@ Required notices:
   then remove it from everything it publishes or redistributes.
 - River stage and yearbooks: Estonian Environment Agency, dataset title, extraction date,
   a link to CC BY 4.0 and a note of any changes made.
+- Historical water tile: "Source: EC JRC/Google", with the citation above.
 - Sentinel data: "Copernicus Sentinel data [year]", or "Contains modified Copernicus
   Sentinel data [year]" for derived output.
 
@@ -90,8 +128,9 @@ not been made. External data is never covered by it.
 
 ## Manifest
 
-Every dataset needs a complete manifest before processing. A missing field stops the
-pipeline.
+Every dataset of the date comparison needs a complete manifest before processing. A missing
+field stops the pipeline. The historical water tile has its own shorter
+[manifest](#historical-water-tile).
 
 | Group | Fields |
 |---|---|

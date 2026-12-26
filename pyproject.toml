@@ -7,8 +7,8 @@ name = "eestifloodrisk"
 version = "0.1.0"
 description = "Location-level surface-water evidence for Estonia (research, synthetic demo only)"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
-dependencies = ["numpy>=2.5,<3"]
+requires-python = ">=3.12,<3.14"
+dependencies = ["numpy>=2.5,<3", "tifffile==2026.12.12"]
 
 [project.scripts]
 eestifloodrisk = "eestifloodrisk.cli:main"

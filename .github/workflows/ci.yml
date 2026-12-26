@@ -11,13 +11,14 @@ permissions:
 jobs:
   test:
     # "head" is the exact commit under review; "integration" is its merge with the base.
-    name: test (${{ matrix.revision }}, ${{ matrix.os }})
+    name: test (${{ matrix.revision }}, ${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
+        python: ["3.12", "3.13.3"]
         revision: ${{ fromJSON(github.event_name == 'pull_request' && '["head", "integration"]' || '["head"]') }}
     defaults:
       run:
@@ -44,7 +45,7 @@ jobs:
           echo "Testing $REVISION: $EXPECTED"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Check files, links and private data patterns
         run: python tools/check_repo.py
       - name: Install locked dependencies
@@ -52,12 +53,15 @@ jobs:
           python -m pip install --only-binary :all: --require-hashes -r requirements.lock
       - name: Install this package
         run: python -m pip install --no-deps --no-build-isolation .
+      - name: Switch on the offline guard
+        run: python tools/offline_guard.py install "$RUNNER_TEMP/offline-guard"
+      # -rs names every skipped case: the Windows path cases must run on Windows.
       - name: Unit tests
-        run: python -m pytest -q tests/unit
+        run: python tools/offline_guard.py run -- python -m pytest -q -rs tests/unit
       - name: Numerical tests
-        run: python -m pytest -q tests/numerical
+        run: python tools/offline_guard.py run -- python -m pytest -q tests/numerical
       - name: Integration tests
-        run: python -m pytest -q tests/integration
+        run: python tools/offline_guard.py run -- python -m pytest -q tests/integration
       - name: Lint
         run: python -m ruff check .
       - name: Format

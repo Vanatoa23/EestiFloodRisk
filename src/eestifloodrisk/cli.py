@@ -2,8 +2,9 @@ import argparse
 import sys
 from decimal import Decimal
 from pathlib import Path
+from typing import NoReturn
 
-from eestifloodrisk import __version__
+from eestifloodrisk import __version__, occurrence
 from eestifloodrisk.decimals import parse_decimal, plain
 from eestifloodrisk.errors import InputError
 from eestifloodrisk.pilot import pilot_coverage
@@ -50,6 +51,11 @@ def locate(longitude: Decimal, latitude: Decimal) -> str:
     )
 
 
+def usage_error(_message: str) -> NoReturn:
+    """For water-history: one fixed line, because the usual message repeats the input."""
+    sys.exit(occurrence.refuse("USAGE"))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Exit code 0: a result was given, including "insufficient evidence". 2: no result."""
     parser = argparse.ArgumentParser(
@@ -81,9 +87,33 @@ def main(argv: list[str] | None = None) -> int:
     place.add_argument(
         "--lat", type=coordinate, required=True, help="latitude in decimal degrees, 57 to 60"
     )
-    options = parser.parse_args(argv)
+    history = commands.add_parser(
+        "water-history",
+        allow_abbrev=False,
+        help="show how often satellites recorded water around a location",
+        description="Report what JRC Global Surface Water v1.5 occurrence, March 1984 to December "
+        "2024, records in the cells around a location. It reads one local file and is historical "
+        "observed water only, not a hazard map.",
+    )
+    history.add_argument(
+        "--lon", required=True, help="WGS 84 longitude in decimal degrees, from 21.5 to below 28.3"
+    )
+    history.add_argument(
+        "--lat", required=True, help="WGS 84 latitude in decimal degrees, from above 57.4 to 59.9"
+    )
+    history.add_argument(
+        "--manifest", required=True, metavar="FILE", help="JSON file that describes the local tile"
+    )
+    history.add_argument("--format", choices=("text", "json"), default="text")
+    arguments = sys.argv[1:] if argv is None else argv
+    # The main parser takes no option with a value, so the first other word is the subcommand.
+    if next((a for a in arguments if not a.startswith("-")), None) == "water-history":
+        parser.error = history.error = usage_error  # the main parser reports unknown arguments
+    options = parser.parse_args(arguments)
     if hasattr(sys.stdout, "reconfigure"):  # show what a console cannot display as an escape
         sys.stdout.reconfigure(errors="backslashreplace")
+    if options.command == "water-history":
+        return occurrence.command(options.lon, options.lat, options.manifest, options.format)
     try:
         if options.command == "locate":
             print(locate(options.lon, options.lat), end="")
