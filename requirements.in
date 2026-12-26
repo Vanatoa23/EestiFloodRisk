@@ -2,3 +2,4 @@ hatchling
 numpy>=2.5,<3
 pytest
 ruff
+tifffile==2026.12.12

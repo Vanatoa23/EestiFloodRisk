@@ -4,15 +4,16 @@ An open research project on a narrow question: **at a given place in Estonia, wh
 evidence of surface water did satellites record on a date, how does it differ from a
 reference date, and how far can that evidence be trusted?**
 
-**Status: synthetic demonstration.** The method runs end to end on invented numbers. No
-satellite image has been opened, official data has so far only been downloaded for
-private checks, and nothing here says whether there was water at an actual place. No
-accuracy has been measured. Do not use this repository for safety, insurance or property
-decisions.
+**Status: synthetic demonstration, and one command for historical water.** The method for
+comparing two dates runs end to end on invented numbers. No satellite image has been opened,
+and official data has so far only been downloaded for private checks. The `water-history`
+command describes an actual place: what a published dataset recorded there in the past, if you
+have its file. It says nothing about flood risk. No accuracy has been measured. Do not use this
+repository for safety, insurance or property decisions.
 
 ## Try it
 
-Python 3.12 is required. From a copy of this repository:
+Python 3.12 or 3.13 is required. From a copy of this repository:
 
 ```text
 python -m venv .venv
@@ -43,6 +44,20 @@ says nothing about water there:
 ```text
 eestifloodrisk locate --lon 26.7261808 --lat 58.3800219
 ```
+
+A third command reports how often satellites recorded water in the cells around a place, from
+March 1984 to December 2024:
+
+```text
+eestifloodrisk water-history --lon LONGITUDE --lat LATITUDE --manifest FILE
+```
+
+It reads one tile of the JRC Global Surface Water dataset, which is not in this repository, and
+a small JSON file that describes your copy of it. See
+[data sources](docs/data-sources.md#historical-water-tile) for both. The command downloads and
+sends nothing. This is **historical observed water, not flood risk**: it does not separate floods
+from permanent or seasonal water, and a percentage is neither a share of years nor a chance of
+flooding. Read the [limitations](docs/limitations.md#of-the-historical-water-command) first.
 
 ## What it will and will not say
 

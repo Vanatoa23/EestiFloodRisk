@@ -49,11 +49,29 @@ request never falls back to synthetic data.
 
 ## Technology
 
-- Python 3.12, with dependencies locked by hash.
-- NumPy for arrays. Raster, projection and geometry libraries (Rasterio, PyProj,
+- Python 3.12 or 3.13, with dependencies locked by hash.
+- NumPy for arrays, and tifffile to read the structure of one GeoTIFF tile. Raster, projection and geometry libraries (Rasterio, PyProj,
   Shapely) are added only in the milestone that first needs them.
 - No database, server, paid service, paid basemap or trained model.
 - Mandatory tests run offline on synthetic data.
+
+## Historical water module
+
+`occurrence.py` holds everything behind the `water-history` command. It is separate from the data
+flow above and shares no result with it.
+
+```text
+longitude and latitude            refuse outside a fixed box, before any file is opened
+  -> local manifest               exact fields, no network path
+  -> local tile                   size and SHA-256 equal to the manifest
+  -> header, through tifffile     bounded reads; size, coordinate system, origin and layout exact
+  -> 1, 2 or 4 blocks             each must unpack to exactly one tile
+  -> 5 x 7 cells                  counts, lowest and highest value, state of the central cell
+```
+
+Every refusal is one fixed line with a code. It never repeats a path, a coordinate or file
+content. The module contains no network code. The cell is found with exact arithmetic, and a cell
+owns its west and north edges.
 
 ## Milestones
 
@@ -62,6 +80,7 @@ request never falls back to synthetic data.
 | EF-000 | This contract, source inventory and evaluation protocol | Independent review |
 | EF-010 | Synthetic end-to-end pipeline | Analytical, provenance and rejection tests |
 | EF-020 | Official Tartu gauge, terrain and land-cover extracts | CRS, semantics, licence and lineage verified |
+| EF-027 | Historical water occurrence around a place, from one local tile | Independent reader agrees with the program on the real tile |
 | EF-030 | Real Sentinel-2 observation pair | Reproducible classification and quality masks |
 | EF-040 | Integrated location result on real data | Coherent evidence, context and limits |
 | EF-050 | Building overlap | Permitted footprints, verified geometry |
@@ -69,8 +88,9 @@ request never falls back to synthetic data.
 | EF-070 | Scientific validation report | Holdout evaluation or documented insufficiency |
 | EF-080 | Public research preview | All gates above |
 
-EF-010 is a demonstration on invented numbers. The first result about a real place is
-EF-040.
+EF-010 is a demonstration on invented numbers. EF-027 describes a real place, but only what a
+published dataset recorded there in the past. The first result of this project's own method about
+a real place is EF-040.
 
 ## Expansion beyond Tartu
 
